@@ -52,6 +52,8 @@ body.learning{overflow:hidden}
 #lesson #work-mode{padding:3px 8px;border-radius:6px;background:#235c89;color:#e5f4ff;white-space:nowrap}
 #lesson #work-mode.together{background:#f6d876;color:#51441c}
 #lesson #workshop-clock{width:46px;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+#lesson .topbar #exit-workshop{min-height:28px;padding:4px 9px;font-size:12px;color:white;background:#ffffff10;border-color:#bddaf580;flex:none;white-space:nowrap}
+#lesson .topbar #exit-workshop:hover{background:#ffffff25;transform:none}
 #lesson .welcome{margin:clamp(4px,3vh,24px) auto}
 @media(min-width:761px) and (max-height:800px){
   #lesson .slide{padding:20px 28px}
@@ -63,5 +65,6 @@ body.learning{overflow:hidden}
 }
 @media(max-width:760px){
   #lesson .topbar{display:grid;grid-template-columns:minmax(30px,1fr) auto auto auto;gap:7px}
-  #lesson .topbar strong{grid-column:1/-1}
+  #lesson .topbar strong{grid-column:1/4;grid-row:1}
+  #lesson .topbar #exit-workshop{grid-column:4;grid-row:1;min-height:44px}
 }

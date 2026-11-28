@@ -13,6 +13,7 @@
   ];
   const stages = ['Namen','Informatica-achtergrond','Python-ervaring','Spelregels','Startkaart','Kaarten ordenen','Buitenstaander','Gedeelde symbolen','Kaart A','Mini-Dobble','Generaliseren','Bewijs','Van wiskunde naar AI','Agent ontwerpen','Agent trainen','Spelen','Reflectie','Ingeleverd'];
   const agentViews = {13:'design',14:'train',15:'play'};
+  const exitKey='dobble-workshop-exit.'+location.pathname+'.'+store.round;
   const coreReflection=[0,3,6];
   let session, frameReady = false, visiblePage = -1, saveDetail = '', exported = false;
   const frame = $('agent'), slide = $('slide');
@@ -108,7 +109,7 @@
     if (!frameReady || !api) return;
     if (session.agent) api.restore(session.agent);
     session.mode = session.python ? 'code' : 'blocks';
-    api.open(agentViews[session.page] || 'inactive',session.mode);
+    api.open($('lesson').hidden ? 'inactive' : agentViews[session.page] || 'inactive',session.mode);
   }
   frame.addEventListener('load',() => {frameReady = true;showFrame()});
   function render(focus = true, reloadAgent = false) {
@@ -209,6 +210,16 @@
     if (session?.submittedAt && visiblePage===17) slide.innerHTML=finish();
   }
   $('next').onclick=next;
+  $('exit-workshop').onclick=()=>{
+    if(frameReady) frame.contentWindow.agentWorkshop?.open('inactive');
+    if(!session.submittedAt) save(true);
+    try{sessionStorage.setItem(exitKey,'1')}catch{}
+    document.body.classList.remove('learning');
+    $('lesson').hidden=true;
+    $('start').textContent='Verdergaan';
+    document.dispatchEvent(new Event('workshop-screen'));
+    $('start').focus({preventScroll:true});
+  };
   $('back').onclick=()=>{if (session.page>0) go(session.page-1);else {document.body.classList.remove('learning');$('lesson').hidden=true;document.dispatchEvent(new Event('workshop-screen'));$('start').focus()}};
   $('storage-info').onclick=()=>{$('storage-detail').textContent=saveDetail;$('storage-dialog').showModal()};
   $('export').onclick=()=>{store.download(session);exported=true};
@@ -224,6 +235,14 @@
       $('start').textContent='Opnieuw openen';$('start').title='Open de workshop via HTTPS of localhost.';
     } finally {$('start').disabled=false}
   }
-  $('start').onclick=()=>session?render():start();
-  if (store.hasExisting()) start();
+  $('start').onclick=()=>{
+    try{sessionStorage.removeItem(exitKey)}catch{}
+    if(session)render();else start();
+  };
+  let exited=false;
+  try{exited=sessionStorage.getItem(exitKey)==='1'}catch{}
+  if (store.hasExisting()) {
+    if(exited)$('start').textContent='Verdergaan';
+    else start();
+  }
 })();
