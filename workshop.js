@@ -229,7 +229,7 @@
   async function start() {
     $('start').disabled=true;
     try {
-      session=await store.start(create,status,remote=>{session=remote;render(false,true)});
+      session=await store.start(create,status,remote=>{session=remote;if(!$('lesson').hidden)render(false,true)});
       render();
     } catch {
       $('start').textContent='Opnieuw openen';$('start').title='Open de workshop via HTTPS of localhost.';
