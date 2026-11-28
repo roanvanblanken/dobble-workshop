@@ -55,7 +55,7 @@
     </div>
     <section id="rewardPanel" class="panel">
       <div class="panel-heading"><h2>Beloningsfunctie</h2>
-      <div class="segmented" role="group" aria-label="Programmeeromgeving">
+        <div class="segmented" role="group" aria-label="Programmeeromgeving" hidden>
         <button id="blocksMode">Blokken</button><button id="codeMode">Python</button>
       </div></div>
       <span id="ruleCount" class="sr-only"></span>
@@ -177,7 +177,7 @@
             <div class="panel training-output" id="outputPanel">
               <div class="panel-heading">
                 <h2>Resultaat</h2>
-                <button type="button" id="technicalStats" class="text-link">Alle statistieken</button>
+                <button type="button" id="technicalStats" class="text-link" hidden>Alle statistieken</button>
               </div>
               <div id="trainingEmpty" class="empty-state">
                 <svg aria-hidden="true"><use href="#icon-bot" /></svg>
@@ -211,6 +211,14 @@
                 </div>
                 <p id="trainScope" class="status"></p>
                 <p id="resultReflection" class="reflection" hidden></p>
+                <section id="directStatistics" hidden aria-label="Statistieken van de afgeronde training">
+                  <dl class="training-numbers">
+                    <div><dt>Trainingspotjes</dt><dd id="completedGames">—</dd></div>
+                    <div><dt>Evaluatiepotjes</dt><dd id="evaluationGames">—</dd></div>
+                    <div><dt>Gewonnen bij evaluatie</dt><dd id="evaluationWins">—</dd></div>
+                    <div><dt>Zoekstappen baseline</dt><dd id="baselineSteps">—</dd></div>
+                  </dl>
+                </section>
               </div>
               
             </div>

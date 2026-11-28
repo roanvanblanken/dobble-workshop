@@ -145,3 +145,7 @@ body.touring main { padding-bottom: min(68dvh, 440px) }
 #conditionReference dl { display:grid; grid-template-columns:auto 1fr; gap:4px 10px }
 #conditionReference dt { font-family:Consolas,monospace; font-weight:650 }
 #conditionReference dd { margin:0 }
+.training-numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0;padding:16px 0;border-top:1px solid #d3e2ef}
+.training-numbers dt{font-size:14px;color:#47627d}.training-numbers dd{margin:5px 0 0;font-size:22px;font-weight:700;color:#102f51}
+#directStatistics .inline-strategies{padding:15px 0 0;border:0;box-shadow:none;background:transparent}
+#directStatistics .inline-strategies h2{font-size:18px;margin-bottom:13px}

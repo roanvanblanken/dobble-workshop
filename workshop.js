@@ -50,7 +50,7 @@
     } else if (page === 1) {
       content = heading('Volg je informatica?','Geef voor iedereen in jullie groep een antwoord.')+session.names.map((name,i)=>'<div class="member" role="group" aria-label="'+escape(name)+'"><strong>'+escape(name)+'</strong>'+binary(i,session.informatics[i])+'</div>').join('');
     } else {
-      content = '<div class="code-mark" aria-hidden="true">&lt;/&gt;</div>'+heading('Kunnen jullie programmeren in Python?','Met Python schrijven jullie de beloningsregels in code. Met blokken bouwen jullie dezelfde regels op. Jullie kunnen later wisselen.')+binary('python',session.python,true);
+      content = '<div class="code-mark" aria-hidden="true">&lt;/&gt;</div>'+heading('Kunnen jullie programmeren in Python?','Kies Ja om jullie beloningsregels in code te schrijven. Kies Nee om met blokken te werken.')+binary('python',session.python,true);
     }
     return '<div class="welcome">'+content+'</div>';
   }
@@ -99,10 +99,12 @@
     const api = frame.contentWindow.agentWorkshop;
     if (!frameReady || !api) return;
     if (session.agent) api.restore(session.agent);
+    session.mode = session.python ? 'code' : 'blocks';
     api.open(agentViews[session.page] || 'inactive',session.mode);
   }
   frame.addEventListener('load',() => {frameReady = true;showFrame()});
   function render(focus = true, reloadAgent = false) {
+    session.mode = session.python ? 'code' : 'blocks';
     const page = session.page, view = agentViews[page];
     if (agentViews[visiblePage] && !view && frameReady) frame.contentWindow.agentWorkshop?.open('inactive');
     $('lesson').hidden = false; document.body.classList.add('learning');
@@ -179,7 +181,7 @@
   });
   window.addEventListener('agentchange',({detail})=>{
     if (!session || session.submittedAt || !detail?.snapshot) return;
-    session.agent=detail.snapshot;session.mode=detail.snapshot.design.mode;
+    session.agent=detail.snapshot;session.mode=session.python ? 'code' : 'blocks';
     if (detail.run && !session.runs.some(r=>r.id===detail.run.id))session.runs.push(detail.run);
     if (detail.game && !session.games.some(g=>g.id===detail.game.id))session.games.push(detail.game);
     save();

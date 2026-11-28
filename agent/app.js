@@ -5,7 +5,7 @@ const C = window.DobbleCore,
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const PAGES = ["design", "train", "play", "research"];
 const fields = ["games", "epsilon", "alpha", "seed"];
-let connected = false, restoring = false, tourSeen = false;
+let connected = false, restoring = false, tourSeen = false, lockedMode = null;
 const NAMES = Object.fromEntries(C.CONDITIONS.map(([id, name]) => [id, name]));
 const EXPLAIN = [
   "Grote afbeeldingen eerst.",
@@ -276,6 +276,7 @@ function updateCodeLines() {
       `${design.code.trim() ? design.code.split("\n").length : 0} regels`;
 }
 function setMode(mode) {
+  mode = lockedMode || mode;
   if (!["blocks", "code"].includes(mode)) return;
   if (mode !== design.mode && worker)
     stopTraining("Ontwerpmethode gewijzigd. Start opnieuw.");
@@ -439,6 +440,7 @@ $("trainBtn").onclick = () => {
     return;
   }
   $("trainBtn").disabled = true;
+  $("directStatistics").hidden = true;
   $("stopBtn").disabled = false;
   $("trainingProgress").value = 0;
   $("trainStatus").textContent = "Training gestart.";
@@ -517,7 +519,12 @@ function refreshTraining() {
     $("trainingProgress").value = ready ? 100 : 0;
     $("progressCaption").textContent = ready ? number.format(current.params.games) + " potjes gespeeld" : "Nog niet gestart";
   }
+  $("directStatistics").hidden = !ready || !!worker;
   if (!ready) return;
+  $("completedGames").textContent = number.format(current.params.games);
+  $("evaluationGames").textContent = number.format(current.evaluation.n);
+  $("baselineSteps").textContent = number.format(current.baseline.avgSteps);
+  $("evaluationWins").textContent = number.format(current.evaluation.wins);
   $("agentRate").textContent = percentage(current.evaluation.rate);
   $("randomRate").textContent = percentage(current.baseline.rate);
   $("averageSteps").textContent = Number.isFinite(current.evaluation.avgSteps)
@@ -734,6 +741,7 @@ $("importFile").onchange = async (e) => {
       nextDesign = { mode: "blocks", blocks: imported.rules, code: "" };
     }
     if (!validDesign(nextDesign)) throw Error("Ontwerp is ongeldig.");
+    if (lockedMode && nextDesign.mode !== lockedMode) throw Error("Dit experiment gebruikt een andere programmeeromgeving dan jullie gekozen route.");
     if (imported.current && !validAgent(imported.current))
       throw Error("Training is ongeldig.");
     for (const id of ["A", "B"])
@@ -1186,7 +1194,8 @@ window.agentWorkshop = {
       return;
     }
     if (tour.active()) tour.end();
-    if (mode && mode !== design.mode) setMode(mode);
+    if (["code","blocks"].includes(mode)) lockedMode = mode;
+    if (lockedMode && lockedMode !== design.mode) setMode(lockedMode);
     switchPage(view);
     window.scrollTo(0, 0);
     if (view === "design" && !tourSeen) tour.start();
@@ -1196,6 +1205,9 @@ window.agentWorkshop = {
   canPlay() { return Boolean(playableTraining()); },
   startTour() { tour.start(); }
 };
+const strategyPanel = $("strategyStats").closest(".panel");
+$("directStatistics").append(strategyPanel);
+strategyPanel.classList.add("inline-strategies");
 renderRules();
 updateCodeLines();
 refreshSettings();
