@@ -8,6 +8,12 @@ Start vanuit deze map `python -m http.server 8000`. Open `http://localhost:8000`
 
 ## Een les geven
 
+De richttijd is 25 minuten, verdeeld over 12 minuten wiskunde, 10 minuten agentonderzoek en 3 minuten reflectie. Bij de wiskunde denkt iedere leerling eerst zelf na over drie symbolen. Vanaf de generalisatie overlegt het groepje samen. Bovenaan staat een rustige richttijd. Leerlingen kunnen na die tijd verder werken.
+
+De afsluiting bevat drie kernvragen en vier optionele verdiepingsvragen. Het algemene bewijs bestaat uit drie blijvend zichtbare deelvragen. Nieuwe sessies rekenen met S = 8. Bestaande antwoorden en hun oorspronkelijke rekenvoorbeeld blijven beschikbaar.
+
+In de code-editor voegt Tab vier spaties toe. Shift+Tab verwijdert een niveau inspringing en Enter neemt de inspringing over. Met Esc en daarna Tab verlaat de leerling het codeveld.
+
 De standaardronde werkt direct. Gebruik voor een andere ronde de leerling-URL met `?ronde=ronde-id` van de docent. Voeg voor een testgroep `&test=1` toe, of `?test=1` zonder ronde. Gebruik een andere ronde of een vrij browserprofiel om een nieuwe testsessie te beginnen. Een groep kan terugbladeren, herladen, meerdere trainingen vergelijken en haar antwoorden definitief inleveren. Bij lokale opslag levert de groep het gedownloade JSON-bestand zelf in bij de docent.
 
 ## Publiceren

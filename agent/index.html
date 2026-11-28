@@ -92,8 +92,10 @@
                   maxlength="30000"
                   autocapitalize="off"
                   autocomplete="off"
+                  aria-describedby="codeKeys"
                 ></textarea>
               </div>
+              <p id="codeKeys" class="editor-hint">Tab voegt vier spaties toe. Shift+Tab springt terug. Met Esc en daarna Tab ga je uit het codeveld.</p>
               <div class="code-toolbar">
                 <details class="code-help">
                   <summary>Codehulp</summary>
@@ -119,7 +121,7 @@
 </section>
         <section id="train" class="page" aria-labelledby="trainTitle" hidden>
           <div class="page-heading">
-            <div><h1 id="trainTitle" tabindex="-1">Train je agent</h1><p class="lead">Laat je agent oefenen. Vergelijk daarna hoeveel nieuwe potjes je agent en een willekeurige tegenstander winnen.</p></div>
+            <div><h1 id="trainTitle" tabindex="-1">Train je agent</h1><p class="lead">Doe twee experimenten. Train je agent, verander één beloningsregel en train opnieuw. Vergelijk de winkans en zoekstappen.</p></div>
             <span id="trainingSource" class="source-label">Blokken</span>
           </div>
           <div class="training-layout">

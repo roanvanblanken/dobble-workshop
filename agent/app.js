@@ -5,7 +5,10 @@ const C = window.DobbleCore,
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const PAGES = ["design", "train", "play", "research"];
 const fields = ["games", "epsilon", "alpha", "seed"];
-let connected = false, restoring = false, tourSeen = false, lockedMode = null;
+let connected = false,
+  restoring = false,
+  tourSeen = false,
+  lockedMode = null;
 const NAMES = Object.fromEntries(C.CONDITIONS.map(([id, name]) => [id, name]));
 const EXPLAIN = [
   "Grote afbeeldingen eerst.",
@@ -89,12 +92,26 @@ function validAgent(a) {
   }
 }
 function snapshot() {
-  const trainingSettings = Object.fromEntries(fields.map(id => [id, $(id).value]));
-  return clone({settings, design, current, agents, prediction, trainingSettings, tourSeen});
+  const trainingSettings = Object.fromEntries(
+    fields.map((id) => [id, $(id).value]),
+  );
+  return clone({
+    settings,
+    design,
+    current,
+    agents,
+    prediction,
+    trainingSettings,
+    tourSeen,
+  });
 }
 function persist(extra = {}) {
   if (!connected || restoring) return;
-  window.parent.dispatchEvent(new CustomEvent("agentchange", {detail: {snapshot: snapshot(), ...extra}}));
+  window.parent.dispatchEvent(
+    new CustomEvent("agentchange", {
+      detail: { snapshot: snapshot(), ...extra },
+    }),
+  );
 }
 function icon(id) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"),
@@ -154,7 +171,8 @@ function refreshSettings() {
   $("cardsValue").replaceChildren();
   for (let i = 3; i <= cfg.cards; i += 2) option($("cardsValue"), i, i);
   $("cardsValue").value = settings.cards ?? cfg.cards;
-  $("deckPreview").textContent = `Deze constructie levert ${cfg.cards} kaarten. Je speelt met twee even grote stapels en één middenkaart.`;
+  $("deckPreview").textContent =
+    `Deze constructie levert ${cfg.cards} kaarten. Je speelt met twee even grote stapels en één middenkaart.`;
 }
 function setSetting(k, overlap, cards) {
   const capacity = C.config(k, overlap).capacity;
@@ -177,8 +195,10 @@ $("symbolsValue").onchange = () => {
   const k = Number($("symbolsValue").value);
   setSetting(k, Math.min(settings.overlap, Math.floor(k / 3)));
 };
-$("overlapValue").onchange = () => setSetting(settings.k, Number($("overlapValue").value));
-$("cardsValue").onchange = () => setSetting(settings.k, settings.overlap, Number($("cardsValue").value));
+$("overlapValue").onchange = () =>
+  setSetting(settings.k, Number($("overlapValue").value));
+$("cardsValue").onchange = () =>
+  setSetting(settings.k, settings.overlap, Number($("cardsValue").value));
 function sourceSignature(mode = design.mode) {
   return mode === "code"
     ? design.code
@@ -319,8 +339,53 @@ $("rulesCode").oninput = () => {
 $("rulesCode").onscroll = () => {
   $("codeLineNumbers").scrollTop = $("rulesCode").scrollTop;
 };
+let leaveCodeWithTab = false;
+$("rulesCode").addEventListener("keydown", (event) => {
+  const editor = event.currentTarget;
+  if (event.key === "Escape") {
+    leaveCodeWithTab = true;
+    return;
+  }
+  if (event.key === "Tab" && leaveCodeWithTab) {
+    leaveCodeWithTab = false;
+    return;
+  }
+  leaveCodeWithTab = false;
+  if (event.key !== "Tab" && event.key !== "Enter") return;
+  event.preventDefault();
+  const start = editor.selectionStart,
+    end = editor.selectionEnd;
+  const lineStart = editor.value.lastIndexOf("\n", start - 1) + 1;
+  if (event.key === "Enter") {
+    const line = editor.value.slice(lineStart, start);
+    const indentation = line.match(/^[ \t]*/)[0].replace(/\t/g, "    ");
+    const extra = line.trimEnd().endsWith(":") ? "    " : "";
+    editor.setRangeText("\n" + indentation + extra, start, end, "end");
+  } else if (!event.shiftKey && start === end) {
+    editor.setRangeText("    ", start, end, "end");
+  } else {
+    const stop = end > start && editor.value[end - 1] === "\n" ? end - 1 : end;
+    const block = editor.value.slice(lineStart, stop);
+    const indented = block
+      .split("\n")
+      .map((line) =>
+        event.shiftKey ? line.replace(/^(?: {1,4}|\t)/, "") : "    " + line,
+      )
+      .join("\n");
+    editor.setRangeText(
+      indented,
+      lineStart,
+      stop,
+      start === end ? "end" : "select",
+    );
+  }
+  editor.dispatchEvent(new Event("input", { bubbles: true }));
+});
 function parseCode(text) {
   const lines = text
+      .replace(/\r\n?/g, "\n")
+      .replace(/\t/g, "    ")
+      .replace(/\u00a0/g, " ")
       .split("\n")
       .map((text, i) => ({ text, number: i + 1 }))
       .filter((l) => l.text.trim() && !l.text.trim().startsWith("#")),
@@ -330,18 +395,21 @@ function parseCode(text) {
       second = lines[i + 1],
       condition = first.text.match(/^\s*if\s+([a-z_]+):\s*$/);
     if (!condition || !Object.hasOwn(NAMES, condition[1]))
-      throw Error(`Regel ${first.number}: controleer de voorwaarde.`);
+      throw Error(
+        `Regel ${first.number}: gebruik een voorwaarde zoals if win:. Bekijk Codehulp voor de mogelijke voorwaarden.`,
+      );
     if (!second) throw Error(`Regel ${first.number}: de beloning ontbreekt.`);
     const reward = second.text.match(
       /^\s+punten\s*\+=\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+))\s*$/,
     );
     if (
       !reward ||
+      second.text.match(/^ */)[0].length <= first.text.match(/^ */)[0].length ||
       !Number.isFinite(Number(reward[1])) ||
       Math.abs(Number(reward[1])) > 1000000
     )
       throw Error(
-        `Regel ${second.number}: controleer de ingesprongen beloning.`,
+        `Regel ${second.number}: spring vier spaties in en schrijf bijvoorbeeld punten += 3.`,
       );
     parsed.push({
       id: condition[1],
@@ -365,7 +433,8 @@ $("applyCode").onclick = () => {
 };
 const conditions = document.createElement("dl");
 for (const [key, label] of C.CONDITIONS) {
-  const term = document.createElement("dt"), description = document.createElement("dd");
+  const term = document.createElement("dt"),
+    description = document.createElement("dd");
   term.textContent = key;
   description.textContent = label;
   conditions.append(term, description);
@@ -428,8 +497,11 @@ $("trainBtn").onclick = () => {
   }
   stopTraining();
   const source = {
-      mode: design.mode, signature: sourceSignature(),
-      ...(design.mode === "code" ? {code: design.code} : {blocks: clone(design.blocks)})
+      mode: design.mode,
+      signature: sourceSignature(),
+      ...(design.mode === "code"
+        ? { code: design.code }
+        : { blocks: clone(design.blocks) }),
     },
     expectation = prediction;
   try {
@@ -450,7 +522,8 @@ $("trainBtn").onclick = () => {
   $("agentRate").textContent = "—";
   $("randomRate").textContent = "—";
   $("averageSteps").textContent = "—";
-  $("trainScope").textContent = "Tijdens het oefenen testen we tussendoor steeds 90 potjes." ;
+  $("trainScope").textContent =
+    "Tijdens het oefenen testen we tussendoor steeds 90 potjes.";
   $("resultReflection").hidden = true;
   const points = [];
   drawChart($("trainingChart"), []);
@@ -461,7 +534,8 @@ $("trainBtn").onclick = () => {
       $("trainStatus").textContent =
         `${number.format(d.done)} van ${number.format(d.total)} potjes`;
       $("trainingProgress").value = (100 * d.done) / d.total;
-      $("progressCaption").textContent = Math.round(100*d.done/d.total) + "%";
+      $("progressCaption").textContent =
+        Math.round((100 * d.done) / d.total) + "%";
       document.querySelector("#trainingResults .stat-strip").hidden = false;
       $("agentRate").textContent = percentage(d.evaluation.rate);
       $("averageSteps").textContent = number.format(d.evaluation.avgSteps);
@@ -469,7 +543,9 @@ $("trainBtn").onclick = () => {
       drawChart($("trainingChart"), points);
     } else if (d.type === "done") {
       current = {
-        id: crypto.randomUUID(), createdAt: new Date().toISOString(), evaluationSeed: 981733,
+        id: crypto.randomUUID(),
+        createdAt: new Date().toISOString(),
+        evaluationSeed: 981733,
         modelVersion: C.MODEL_VERSION,
         q: d.q,
         params: p,
@@ -480,7 +556,7 @@ $("trainBtn").onclick = () => {
         prediction: expectation,
       };
       stopTraining("Training afgerond.");
-      persist({run: clone(current)});
+      persist({ run: clone(current) });
       refreshTraining();
       refreshResearch();
     }
@@ -501,7 +577,8 @@ function hasCurrent() {
     current &&
     current.params.k === settings.k &&
     current.params.overlap === settings.overlap &&
-    (current.params.cards ?? C.config(settings.k, settings.overlap).cards) === settings.cards
+    (current.params.cards ?? C.config(settings.k, settings.overlap).cards) ===
+      settings.cards
   );
 }
 function playableTraining() {
@@ -517,7 +594,9 @@ function refreshTraining() {
     design.mode === "code" ? "Train met code" : "Train met blokken";
   if (!worker) {
     $("trainingProgress").value = ready ? 100 : 0;
-    $("progressCaption").textContent = ready ? number.format(current.params.games) + " potjes gespeeld" : "Nog niet gestart";
+    $("progressCaption").textContent = ready
+      ? number.format(current.params.games) + " potjes gespeeld"
+      : "Nog niet gestart";
   }
   $("directStatistics").hidden = !ready || !!worker;
   if (!ready) return;
@@ -673,8 +752,12 @@ $("compareBtn").onclick = () => {
       "Het zoekgedrag is aangepast. Train beide bots opnieuw.";
     return;
   }
-  if (a.params.k !== b.params.k || a.params.overlap !== b.params.overlap ||
-      C.config(a.params.k, a.params.overlap, a.params.cards).cards !== C.config(b.params.k, b.params.overlap, b.params.cards).cards) {
+  if (
+    a.params.k !== b.params.k ||
+    a.params.overlap !== b.params.overlap ||
+    C.config(a.params.k, a.params.overlap, a.params.cards).cards !==
+      C.config(b.params.k, b.params.overlap, b.params.cards).cards
+  ) {
     $("compareResults").textContent = "Kies voor beide bots dezelfde kaarten.";
     return;
   }
@@ -682,31 +765,33 @@ $("compareBtn").onclick = () => {
   try {
     comparisonWorker = new Worker("trainer.js");
   } catch {
-    $("compareResults").textContent = "Open de workshop via een webserver om te vergelijken.";
+    $("compareResults").textContent =
+      "Open de workshop via een webserver om te vergelijken.";
     return;
   }
   $("compareBtn").disabled = true;
   $("compareResults").textContent = "De bots spelen hun testpotjes.";
   comparisonWorker.onerror = () => {
     stopComparison();
-    $("compareResults").textContent = "De vergelijking is onderbroken. Probeer opnieuw.";
+    $("compareResults").textContent =
+      "De vergelijking is onderbroken. Probeer opnieuw.";
   };
-  comparisonWorker.onmessage = ({data}) => {
+  comparisonWorker.onmessage = ({ data }) => {
     stopComparison();
-    const {a: aa, b: bb, baseline: base} = data;
-  $("compareResults").innerHTML =
-    `<table><caption>400 nieuwe testpotjes per bot</caption><thead><tr><th scope="col">Bot</th><th scope="col">Gewonnen</th><th scope="col">Zoekstappen</th></tr></thead><tbody><tr><td>A</td><td>${percentage(aa.rate)}</td><td>${number.format(aa.avgSteps)}</td></tr><tr><td>B</td><td>${percentage(bb.rate)}</td><td>${number.format(bb.avgSteps)}</td></tr><tr><td>Willekeurig</td><td>${percentage(base.rate)}</td><td>${number.format(base.avgSteps)}</td></tr></tbody></table>`;
-  if (
-    ["games", "epsilon", "alpha", "seed"].some(
-      (k) => a.params[k] !== b.params[k],
-    )
-  ) {
-    const p = document.createElement("p");
-    p.textContent = "De trainingsinstellingen verschillen ook.";
-    $("compareResults").append(p);
-  }
+    const { a: aa, b: bb, baseline: base } = data;
+    $("compareResults").innerHTML =
+      `<table><caption>400 nieuwe testpotjes per bot</caption><thead><tr><th scope="col">Bot</th><th scope="col">Gewonnen</th><th scope="col">Zoekstappen</th></tr></thead><tbody><tr><td>A</td><td>${percentage(aa.rate)}</td><td>${number.format(aa.avgSteps)}</td></tr><tr><td>B</td><td>${percentage(bb.rate)}</td><td>${number.format(bb.avgSteps)}</td></tr><tr><td>Willekeurig</td><td>${percentage(base.rate)}</td><td>${number.format(base.avgSteps)}</td></tr></tbody></table>`;
+    if (
+      ["games", "epsilon", "alpha", "seed"].some(
+        (k) => a.params[k] !== b.params[k],
+      )
+    ) {
+      const p = document.createElement("p");
+      p.textContent = "De trainingsinstellingen verschillen ook.";
+      $("compareResults").append(p);
+    }
   };
-  comparisonWorker.postMessage({type: "compare", a, b});
+  comparisonWorker.postMessage({ type: "compare", a, b });
 };
 $("exportBtn").onclick = () => {
   const blob = new Blob(
@@ -734,14 +819,21 @@ $("importFile").onchange = async (e) => {
     const imported = JSON.parse(await file.text());
     if (![3, 4].includes(imported.version) || !imported.settings)
       throw Error("Kies een geëxporteerd experiment.");
-    const cfg = C.config(imported.settings.k, imported.settings.overlap, imported.settings.cards);
+    const cfg = C.config(
+      imported.settings.k,
+      imported.settings.overlap,
+      imported.settings.cards,
+    );
     let nextDesign = imported.design;
     if (imported.version === 3) {
       if (!validRules(imported.rules)) throw Error("Beloningen zijn ongeldig.");
       nextDesign = { mode: "blocks", blocks: imported.rules, code: "" };
     }
     if (!validDesign(nextDesign)) throw Error("Ontwerp is ongeldig.");
-    if (lockedMode && nextDesign.mode !== lockedMode) throw Error("Dit experiment gebruikt een andere programmeeromgeving dan jullie gekozen route.");
+    if (lockedMode && nextDesign.mode !== lockedMode)
+      throw Error(
+        "Dit experiment gebruikt een andere programmeeromgeving dan jullie gekozen route.",
+      );
     if (imported.current && !validAgent(imported.current))
       throw Error("Training is ongeldig.");
     for (const id of ["A", "B"])
@@ -930,7 +1022,9 @@ function startGame() {
   stopRound();
   const race = $("playMode").value === "race";
   if (race && !playableTraining()) {
-    status("Train je agent eerst. Met Oefenen kun je de kaarten alvast proberen.");
+    status(
+      "Train je agent eerst. Met Oefenen kun je de kaarten alvast proberen.",
+    );
     return;
   }
   const seed = Date.now() >>> 0 || 42;
@@ -943,7 +1037,9 @@ function startGame() {
     bot: g.b,
     center: g.center,
     q: playableTraining() ? clone(current.q) : Object.create(null),
-    race, seed, runId: race ? current.id : null,
+    race,
+    seed,
+    runId: race ? current.id : null,
     active: false,
     finished: false,
     paused: false,
@@ -991,10 +1087,20 @@ function newRound() {
   document.querySelector(".card-pile").classList.remove("won-human", "won-bot");
   if (!play.human.length || !play.bot.length) {
     play.finished = true;
-    persist({game: {id: crypto.randomUUID(), createdAt: new Date().toISOString(),
-      runId: play.runId, mode: play.race ? "race" : "practice",
-      winner: play.human.length ? "bot" : "human", humanWins: play.humanWins,
-      botWins: play.botWins, mistakes: play.mistakes, seed: play.seed, settings: clone(settings)}});
+    persist({
+      game: {
+        id: crypto.randomUUID(),
+        createdAt: new Date().toISOString(),
+        runId: play.runId,
+        mode: play.race ? "race" : "practice",
+        winner: play.human.length ? "bot" : "human",
+        humanWins: play.humanWins,
+        botWins: play.botWins,
+        mistakes: play.mistakes,
+        seed: play.seed,
+        settings: clone(settings),
+      },
+    });
 
     play.currentStep = 0;
     drawGame();
@@ -1163,27 +1269,40 @@ $("returnTrain").onclick = () => switchPage("train", true);
 
 function restore(saved) {
   if (!saved || !validDesign(saved.design)) return;
-  const cfg = C.config(saved.settings.k, saved.settings.overlap, saved.settings.cards);
+  const cfg = C.config(
+    saved.settings.k,
+    saved.settings.overlap,
+    saved.settings.cards,
+  );
   restoring = true;
   try {
     stopTraining();
     stopComparison();
     stopRound();
     play = null;
-    settings = {k:cfg.k, overlap:cfg.overlap, cards:cfg.cards};
+    settings = { k: cfg.k, overlap: cfg.overlap, cards: cfg.cards };
     design = clone(saved.design);
     current = validAgent(saved.current) ? clone(saved.current) : null;
-    agents = Object.fromEntries(["A","B"].map(key => [key, validAgent(saved.agents?.[key]) ? clone(saved.agents[key]) : null]));
-    prediction = String(saved.prediction || "").slice(0,1200);
+    agents = Object.fromEntries(
+      ["A", "B"].map((key) => [
+        key,
+        validAgent(saved.agents?.[key]) ? clone(saved.agents[key]) : null,
+      ]),
+    );
+    prediction = String(saved.prediction || "").slice(0, 1200);
     tourSeen = saved.tourSeen === true;
-    for (const id of fields) if (saved.trainingSettings?.[id] != null) $(id).value = saved.trainingSettings[id];
+    for (const id of fields)
+      if (saved.trainingSettings?.[id] != null)
+        $(id).value = saved.trainingSettings[id];
     $("rulesCode").value = design.code;
     $("prediction").value = prediction;
     setMode(design.mode);
     refreshSettings();
     refreshResearch();
     clearBoard();
-  } finally { restoring = false; }
+  } finally {
+    restoring = false;
+  }
 }
 window.agentWorkshop = {
   open(view, mode) {
@@ -1194,7 +1313,7 @@ window.agentWorkshop = {
       return;
     }
     if (tour.active()) tour.end();
-    if (["code","blocks"].includes(mode)) lockedMode = mode;
+    if (["code", "blocks"].includes(mode)) lockedMode = mode;
     if (lockedMode && lockedMode !== design.mode) setMode(lockedMode);
     switchPage(view);
     window.scrollTo(0, 0);
@@ -1202,8 +1321,12 @@ window.agentWorkshop = {
   },
   snapshot,
   restore,
-  canPlay() { return Boolean(playableTraining()); },
-  startTour() { tour.start(); }
+  canPlay() {
+    return Boolean(playableTraining());
+  },
+  startTour() {
+    tour.start();
+  },
 };
 const strategyPanel = $("strategyStats").closest(".panel");
 $("directStatistics").append(strategyPanel);

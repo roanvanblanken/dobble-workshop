@@ -49,6 +49,9 @@ body.learning{overflow:hidden}
 #lesson #agent{flex:1;min-height:0;height:0}
 #lesson .nav{flex:none;min-height:63px}
 #lesson #notice{flex:none;margin-top:0}
+#lesson #work-mode{padding:3px 8px;border-radius:6px;background:#235c89;color:#e5f4ff;white-space:nowrap}
+#lesson #work-mode.together{background:#f6d876;color:#51441c}
+#lesson #workshop-clock{width:46px;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
 #lesson .welcome{margin:clamp(4px,3vh,24px) auto}
 @media(min-width:761px) and (max-height:800px){
   #lesson .slide{padding:20px 28px}
@@ -57,4 +60,8 @@ body.learning{overflow:hidden}
   #lesson .visual{margin-top:12px}
   #lesson .diagram{max-height:260px}
   #lesson .transition-art{margin:16px auto;padding:18px}
+}
+@media(max-width:760px){
+  #lesson .topbar{display:grid;grid-template-columns:minmax(30px,1fr) auto auto auto;gap:7px}
+  #lesson .topbar strong{grid-column:1/-1}
 }

@@ -13,11 +13,18 @@
   ];
   const stages = ['Namen','Informatica-achtergrond','Python-ervaring','Spelregels','Startkaart','Kaarten ordenen','Buitenstaander','Gedeelde symbolen','Kaart A','Mini-Dobble','Generaliseren','Bewijs','Van wiskunde naar AI','Agent ontwerpen','Agent trainen','Spelen','Reflectie','Ingeleverd'];
   const agentViews = {13:'design',14:'train',15:'play'};
+  const coreReflection=[0,3,6];
   let session, frameReady = false, visiblePage = -1, saveDetail = '', exported = false;
   const frame = $('agent'), slide = $('slide');
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const percent = value => Number.isFinite(value) ? (value*100).toLocaleString('nl-NL',{maximumFractionDigits:1}) + '%' : '—';
   const stamp = () => new Date().toISOString();
+  function updateClock(){
+    if(!session)return;
+    const remaining=Math.max(0,1500-Math.floor((Date.now()-Date.parse(session.startedAt))/1000));
+    $('workshop-clock').textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');
+  }
+  setInterval(updateClock,1000);
   function create(id, workshopId) {
     return {id,workshopId,version:'1.0',names:['','',''],informatics:[null,null,null],python:null,mode:'blocks',
       startedAt:stamp(),updatedAt:stamp(),page:0,furthest:0,progress:0,stage:stages[0],math:WorkshopMath.create(),
@@ -55,8 +62,8 @@
     return '<div class="welcome">'+content+'</div>';
   }
   function transition() {
-    return heading('Hoe slim wordt jullie Dobble-agent?','Jullie hebben een bovengrens gevonden voor het aantal kaarten. Wat betekenen andere kaarten en spelregels voor de speelbaarheid?')+
-      '<p>Train een AI-agent en ontdek hoe zijn winkans verandert als jullie de spelregels of beloningen aanpassen.</p>'+
+    return heading('Hoe slim wordt jullie Dobble-agent?','Een Dobble-agent is een computertegenstander. Hij kiest een zoektactiek om het gedeelde symbool te vinden.')+
+      '<p>Jullie bepalen waarvoor hij punten krijgt. Door te oefenen leert hij welke tactiek het meeste oplevert. Onderzoek samen wat andere beloningen en spelregels doen met zijn winkans en de speelervaring.</p>'+
       '<div class="visual transition-art"><div><img src="./cards.svg" alt="Drie Dobble-kaarten"><h3>Verander het spel</h3></div><svg class="tiny-arrow" aria-hidden="true" viewBox="0 0 50 28" fill="none" stroke="#7199ca" stroke-width="2.5"><path d="M2 14h43M34 4l11 10-11 10"/></svg><div><img src="./robot.svg" alt=""><h3>Test jullie agent</h3></div></div>'+
       '<div class="goal">Jullie uitdaging is om een agent te maken die zo veel mogelijk potjes Dobble wint.</div>';
   }
@@ -77,9 +84,10 @@
       rows.map(([name,fn])=>'<tr><th scope="row">'+name+'</th>'+pair.map(run=>'<td>'+escape(fn(run))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
   }
   function reflection() {
+    const answerField=i=>'<div class="field"><label for="reflect-'+i+'">'+questions[i]+'</label><textarea id="reflect-'+i+'" data-reflect="'+i+'" maxlength="6000">'+escape(session.reflection.answers[i])+'</textarea></div>';
     return '<div class="reflection">'+heading('Wat hebben jullie ontdekt?','Leg jullie antwoorden uit met resultaten uit jullie eigen experimenten.')+
       '<section class="experiment-compare"><h3>Vergelijk jullie trainingen</h3><div id="compare">'+comparison()+'</div><button class="quiet" data-design>Verder experimenteren</button></section>'+
-      questions.map((q,i)=>'<div class="field"><label for="reflect-'+i+'">'+q+'</label><textarea id="reflect-'+i+'" data-reflect="'+i+'" maxlength="6000">'+escape(session.reflection.answers[i])+'</textarea></div>').join('')+'</div>';
+      coreReflection.map(answerField).join('')+'<details><summary>Verder onderzoeken als er tijd over is</summary>'+questions.map((_,i)=>i).filter(i=>!coreReflection.includes(i)).map(answerField).join('')+'</details></div>';
   }
   function finish() {
     const confirmed = store.proxy && !store.dirty;
@@ -110,6 +118,13 @@
     $('lesson').hidden = false; document.body.classList.add('learning');
     document.dispatchEvent(new Event('workshop-screen'));
     $('section-name').textContent = 'Dobble · '+(page<3?'Kennismaken':page<12?'Wiskunde':page<16?'Informatica':page===16?'Reflectie':'Workshop');
+    if(page>=3&&page<=11){
+      $('section-name').textContent='Dobble · '+(page<=5?'Kaarten ordenen':page<=8?'Grootte van een groep':'Totaal aantal kaarten');
+    }
+    $('work-mode').textContent=page>=3&&page<=9?'Zelfstandig':page>=10&&page<=16?'Samen':'';
+    $('work-mode').className=page>=10?'together':'individual';
+    $('work-mode').hidden=!$('work-mode').textContent;
+    updateClock();
     $('counter').textContent = (page+1)+' / '+stages.length;
     $('progress').innerHTML = stages.map((_,i)=>'<span class="'+(i===page?'current':i<page?'done':'')+'"></span>').join('');
     slide.hidden = Boolean(view); frame.hidden = !view; notify('');
@@ -139,7 +154,7 @@
     if (page>=3 && page<=11 && !WorkshopMath.next(page-3,session.math)) {nav();return}
     if (page===14 && !frame.contentWindow.agentWorkshop?.canPlay()) return notify('Train jullie agent eerst met deze spelinstellingen. Daarna kunnen jullie tegen hem spelen.');
     if (page===16) {
-      const missing = questions.findIndex((_,i)=>!session.reflection.answers[i]?.trim());
+      const missing = coreReflection.find(i=>!session.reflection.answers[i]?.trim()) ?? -1;
       if (missing!==-1) {notify('Vul de reflectievraag nog in voordat jullie inleveren.');$('reflect-'+missing).focus();return}
       $('submit-dialog').showModal();return;
     }

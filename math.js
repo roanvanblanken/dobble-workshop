@@ -227,6 +227,7 @@
   const letters = ["A", "B", "C", "D"];
   const assessed = [2, 5, 6, 8];
   const questions = {
+    startGroups: "Hoeveel groepen kun je bij deze startkaart maken?",
     sort: "Welke groep hoort bij elke kaart?",
     whyGroup: "Waarom hoort elke kaart in precies één groep?",
     limit:
@@ -241,6 +242,13 @@
       "Wat is de bovengrens voor het totale aantal kaarten N? Gebruik S.",
     proof:
       "Waarom geldt jullie formule voor elke toegestane waarde van S? Schrijf het bewijs in eigen woorden.",
+    groupSymbols: "Hoeveel verschillende symbolen staan er op elke kaart?",
+    outsideStart: "Hoeveel symbolen deelt de buitenstaander met de startkaart?",
+    groupOverlap: "Hoeveel symbolen deelt elk groepslid met de buitenstaander?",
+    availableSymbols: "Hoeveel symbolen blijven over voor de groepskaarten?",
+    proofGroups: "Waarom zijn er zoveel mogelijke groepen?",
+    proofPerGroup: "Waarom heeft elke groep maximaal zoveel kaarten?",
+    proofTotal: "Hoe tel je het totale aantal kaarten?",
   };
   const hints = [
     [
@@ -249,9 +257,9 @@
       "Stel dat een kaart in twee groepen past. Hoeveel symbolen zou ze dan met de startkaart delen?",
     ],
     [
-      "Welk symbool delen de startkaart en de buitenstaander? Probeer het op kaart A.",
-      "Vergelijk A met B of C wanneer je een symbool hergebruikt. Bekijk daarna ook de keuze met twee nieuwe symbolen.",
-      "Loop alle symbolen van de buitenstaander langs. Met welke kaart ontstaat telkens een probleem?",
+      "Controleer na je keuze de drie spelvoorwaarden. Welke vergelijking vraagt om aandacht?",
+      "Vergelijk kaart A met de startkaart, B en C. Hoeveel gedeelde symbolen tel je?",
+      "Bekijk ook de keuze met twee nieuwe symbolen. Hoeveel deelt kaart A dan met de buitenstaander?",
     ],
     [
       "Tel eerst hoeveel groepen je kunt maken met deze startkaart.",
@@ -259,9 +267,12 @@
       "De startkaart ligt apart. Heb je die precies één keer meegeteld?",
     ],
     [
-      "Kies een startkaart. Iedere andere kaart hoort bij precies één van haar symbolen.",
-      "Waarom heeft elke niet-lege groep een buitenstaander? Welk symbool van die buitenstaander valt meteen af?",
-      "Hoeveel symbolen blijven beschikbaar? Kunnen twee groepskaarten hetzelfde symbool van de buitenstaander gebruiken? Tel daarna ook de startkaart mee.",
+      "Elk symbool van de startkaart bepaalt één mogelijke groep. Gebruik de overlapregel om uit te leggen waarom een kaart bij precies één groep hoort.",
+      "Je hebt voor drie symbolen bewezen dat er maximaal twee kaarten in een groep passen. Wat verandert er als je drie door S vervangt?",
+      "Vervang de drie uit je bewijs van de groepsgrootte door S. Eén symbool van de buitenstaander is al gebruikt voor de startkaart.",
+      "Bij drie symbolen deelt de buitenstaander één symbool met de startkaart. Voor de groepskaarten blijven twee andere symbolen over. Elk groepslid moet een ander van die twee gebruiken, want twee groepsleden delen al het groepssymbool.",
+      "Tel de kaarten uit alle groepen bij elkaar op. Heb je nu alle kaarten geteld?",
+      "De startkaart ligt apart en hoort niet bij een van de groepen. Tel die precies één keer mee.",
     ],
   ];
 
@@ -276,7 +287,7 @@
 
   function create() {
     const palette = shuffled(icons.map((_, index) => index)).slice(0, 10);
-    const example = 4 + Math.floor(Math.random() * 5);
+    const example = 8;
     return {
       palette,
       example,
@@ -293,7 +304,11 @@
       order: shuffled([0, 1, 2, 3]),
       sort: {},
       selected: null,
-      hintTexts: hints.map(group => [...group]),
+      startHints: 0,
+      startAttempts: 0,
+      trialChecks: {},
+      adaptiveHints: [],
+      hintTexts: hints.map((group) => [...group]),
       hints: [0, 0, 0, 0],
       attempts: [0, 0, 0, 0],
       passed: [false, false, false, false],
@@ -399,17 +414,25 @@
       "</div>"
     );
   }
+  function rules() {
+    return '<details class="math-rule-reference"><summary>Spelvoorwaarden bekijken</summary><ol class="math-rules"><li>Elke kaart bevat precies S verschillende symbolen.</li><li>Elk paar verschillende kaarten deelt precies één symbool.</li><li>Geen enkel symbool komt op alle kaarten voor.</li></ol></details>';
+  }
+  const startHintTexts = [
+    "Elk groepje hoort bij een symbool op de startkaart.",
+    "Hoeveel verschillende symbolen staan er op de startkaart?",
+    "Maak voor elk van de drie symbolen een eigen groep. De startkaart zelf blijft apart.",
+  ];
 
-  function hintBlock(q) {
-    const current = s.hints[q];
+  function hintBlock(q, first = 0, last = hints[q].length) {
+    const current = q === 3 ? s.hintGroups?.[first] || 0 : s.hints[q] || 0;
     const rows = hints[q]
-      .slice(0, current)
+      .slice(first, first + Math.min(current, last - first))
       .map(
         (hint, index) =>
-          `<div class="hinttext"><strong>Hint ${index + 1}.</strong> ${hint}</div>`,
+          `<div class="hinttext"><strong>Hint ${first + index + 1}.</strong> ${hint}</div>`,
       )
       .join("");
-    return `<div class="hints"><button type="button" class="quiet" data-ma="hint" ${current >= hints[q].length ? "disabled" : ""}>${current ? "Volgende hint" : "Geef een hint"} (${current}/${hints[q].length})</button>${rows}</div>`;
+    return `<div class="hints"><button type="button" class="quiet" data-ma="hint" data-first="${first}" data-last="${last}" ${current >= last - first ? "disabled" : ""}>${current ? "Volgende hint" : "Geef een hint"}</button>${rows}</div>`;
   }
   const feedback = () =>
     '<div class="feedback" role="status" data-math-feedback hidden></div>';
@@ -428,17 +451,21 @@
         "Wat maakt Dobble bijzonder?",
         "Pak twee Dobble-kaarten. Er staat precies één symbool op allebei. Zou je met deze spelregel eindeloos veel verschillende kaarten kunnen maken?",
       ) +
+      '<div class="math-intro-grid"><div>' +
       visual(
         diagram(cards, "0 0 620 224", `Kaart A en kaart B delen ${name(0)}.`),
         `In ons mini-Dobble-spel staan drie verschillende symbolen op elke kaart. In de cirkels zie je het gedeelde symbool, ${chip(0)}.`,
       ) +
       note(
         '<strong>De drie spelvoorwaarden</strong><ol class="math-rules"><li>Iedere kaart bevat precies S verschillende symbolen.</li><li>Elk paar verschillende kaarten deelt precies één symbool.</li><li>Geen enkel symbool komt op alle kaarten voor.</li></ol>',
-      )
+      ) +
+      '</div><div><section class="workshop-plan"><h3>Jullie route in 25 minuten</h3><p>Eerst onderzoek je zelf het spel met drie symbolen. Daarna overleg je met je groepje en train je samen een agent.</p><div><span><strong>12 min</strong>Wiskunde</span><span><strong>10 min</strong>Agent onderzoeken</span><span><strong>3 min</strong>Terugkijken</span></div></section>' +
+      '<section class="math-tactic"><h3>Zo pakken we het aan</h3><ol><li>Orden de kaarten in groepen.</li><li>Onderzoek hoeveel kaarten in één groep passen.</li><li>Gebruik dit om het maximum voor het hele spel te vinden.</li></ol></section></div></div>'
     );
   }
 
   function startCard() {
+    const reveal = (s.startHints || 0) >= 3 || s.checks.startGroups === true;
     let drawing =
       drawCard([0, 1, 2], 430, 64, 54) +
       label(430, 137, "Startkaart") +
@@ -451,25 +478,47 @@
         glyph(i, 128 + i * 280, 185, 42) +
         label(150 + i * 280, 250, `Groep ${i + 1}`);
     });
+    if (!reveal)
+      drawing =
+        drawCard([0, 1, 2], 430, 125, 90) + label(430, 245, "Startkaart");
     return (
       title(
-        "Kies een startkaart",
-        "Leg één kaart apart. Voor elk symbool op die startkaart kun je een groep maken. Sorteer de andere kaarten op het symbool dat ze met de startkaart delen.",
+        "Orden de kaarten · startkaart",
+        "Leg één kaart apart. De andere kaarten verdelen we op basis van hun gedeelde symbool met deze startkaart. Hoeveel verschillende groepen kun je maken?",
       ) +
       visual(
         diagram(
           drawing,
           "0 0 860 278",
-          `Startkaart met drie mogelijke groepen voor ${[0, 1, 2].map(name).join(", ")}.`,
+          reveal
+            ? "Een groep voor elk symbool van de startkaart."
+            : "Startkaart met drie verschillende symbolen.",
         ),
-        "De startkaart blijft apart liggen. Een groep kan ook leeg blijven.",
+        "De startkaart blijft apart liggen.",
       ) +
-      note("Kan één kaart in twee verschillende groepen passen?")
+      '<div class="math-multiple" role="group" aria-label="Aantal mogelijke groepen">' +
+      [1, 2, 3, 4]
+        .map(
+          (n) =>
+            `<button type="button" data-ma="startAnswer" data-i="${n}" aria-pressed="${Number(s.answers.startGroups) === n}">${n} ${n === 1 ? "groep" : "groepen"}</button>`,
+        )
+        .join("") +
+      "</div>" +
+      '<div class="hints"><button type="button" class="quiet" data-ma="startHint" ' +
+      ((s.startHints || 0) >= 3 ? "disabled" : "") +
+      ">Geef een hint</button>" +
+      startHintTexts
+        .slice(0, s.startHints || 0)
+        .map((h) => '<p class="hinttext">' + h + "</p>")
+        .join("") +
+      "</div>" +
+      rules() +
+      feedback()
     );
   }
 
   function pickCard(j) {
-    return `<button type="button" class="pickcard ${s.selected === j ? "selected" : ""}" data-ma="pick" data-i="${j}" aria-pressed="${s.selected === j}" aria-label="Kies kaart ${letters[j]} met ${groupCards[j].map(name).join(", ")}">${card(groupCards[j])}<span class="id">${letters[j]}</span></button>`;
+    return `<button type="button" draggable="true" class="pickcard ${s.selected === j ? "selected" : ""}" data-ma="pick" data-i="${j}" aria-pressed="${s.selected === j}" aria-label="Kies kaart ${letters[j]} met ${groupCards[j].map(name).join(", ")}">${card(groupCards[j])}<span class="id">${letters[j]}</span></button>`;
   }
 
   function sortCards() {
@@ -485,9 +534,10 @@
       .join("");
     return (
       title(
-        "Orden de kaarten",
-        "Kies een kaart en klik op het symbool van de groep waar deze bij hoort. Je kunt een kaart opnieuw kiezen en verplaatsen.",
+        "Orden de kaarten · voorbeeld",
+        "Sleep elke kaart naar haar groep, of kies eerst de kaart en daarna de groep. Vervolgens onderzoeken we waarom er maximaal twee kaarten per groep passen.",
       ) +
+      rules() +
       `<div class="split"><div class="visual math-sort"><div class="math-start">${card([0, 1, 2])}<span>Startkaart</span></div>
     <div class="pool">${pool.length ? pool.map(pickCard).join("") : '<span class="small">Alle kaarten liggen in een groep.</span>'}</div>
     <div class="sort-grid">${groups}</div></div><div>${field("whyGroup", "Gebruik de overlapregel in je uitleg.", true)}${hintBlock(0)}${feedback()}</div></div>`
@@ -570,16 +620,14 @@
     const frame = proofFrames[2];
     return (
       title(
-        "Wat is een buitenstaander?",
-        "Kijk naar de groep onder de stippellijn. Een kaart uit een andere groep noemen we een buitenstaander. Ook die kaart moet met elke groepskaart precies één symbool delen.",
+        "Maximaal aantal kaarten per groep bij drie symbolen",
+        "We onderzoeken één groep en laten zien waarom daarin maximaal twee kaarten passen. Kies hiervoor een kaart uit een andere groep. Die noemen we de buitenstaander.",
       ) +
       visual(
         proofBoard(frame) + pairCaption(frame),
         `De kaarten A, B en C hebben alle drie ${chip(0)}. De buitenstaander deelt ${chip(1)} met de startkaart. Elk vraagteken is een nog onbekend symbool.`,
       ) +
-      note(
-        `Waarom is er een buitenstaander? Volgens de derde voorwaarde komt ${name(0)} niet op alle kaarten voor. Er is dus een kaart zonder dit groepssymbool.`,
-      )
+      rules()
     );
   }
 
@@ -589,18 +637,26 @@
     const controls = `<div class="step-navigation"><button type="button" data-ma="demoPrev" ${step === 0 ? "disabled" : ""}>Vorige denkstap</button>
     <div class="step-track" aria-hidden="true">${proofFrames.map((_, i) => `<span class="${i <= step ? "done" : ""} ${i === step ? "active" : ""}"></span>`).join("")}</div>
     <button type="button" class="primary" data-ma="demoNext" ${step === proofFrames.length - 1 ? "disabled" : ""}>Volgende denkstap</button></div>`;
-    const reached = s.demoSeen ? proofFrames.length-1 : Math.max(s.demoMax || 0,step);
-    const list = proofFrames.map((item,i)=>`<li><button type="button" data-ma="demoJump" data-i="${i}" ${i===step?'aria-current="step"':''} ${i>reached?'disabled':''}><span>${i+1}</span>${item.title}</button></li>`).join("");
+    const reached = s.demoSeen
+      ? proofFrames.length - 1
+      : Math.max(s.demoMax || 0, step);
+    const list = proofFrames
+      .map(
+        (item, i) =>
+          `<li><button type="button" data-ma="demoJump" data-i="${i}" ${i === step ? 'aria-current="step"' : ""} ${i > reached ? "disabled" : ""}><span>${i + 1}</span>${item.title}</button></li>`,
+      )
+      .join("");
     return `<section class="proof-workspace"><header><h2 tabindex="-1">Waarom is de groepsgrootte begrensd?</h2></header>
       <div class="proof-workspace-body"><nav class="math-step-list" aria-label="Denkstappen van het bewijs"><ol>${list}</ol></nav>
-      <div class="proof-stage"><div class="proof-explanation"><div class="math-step-count">Denkstap ${step+1} van ${proofFrames.length}</div><h3>${frame.title}</h3><p>${frame.desc}</p></div>
-      <div class="proof-visual">${proofBoard(frame)}<div class="proof-pair">${pairCaption(frame) || '<p>Vergelijk de drie kaarten in de groep.</p>'}</div></div>
+      <div class="proof-stage"><div class="proof-explanation"><div class="math-step-count">Denkstap ${step + 1} van ${proofFrames.length}</div><h3>${frame.title}</h3><p>${frame.desc}</p></div>
+      <div class="proof-visual">${proofBoard(frame)}<div class="proof-pair">${pairCaption(frame) || "<p>Vergelijk de drie kaarten in de groep.</p>"}</div></div>
       ${controls}</div></div></section>`;
   }
 
   function cardA() {
     const chosen = s.trial,
       fresh = chosen === "new";
+    const verified = s.trialChecks?.[chosen] === true;
     const opponent = fresh
       ? "out"
       : chosen === 1
@@ -612,9 +668,9 @@
       g: [fresh ? 7 : chosen, 3, 5],
       lastA: fresh ? 8 : null,
       show: 2,
-      compare: chosen == null ? null : [opponent, 0],
-      mark: chosen == null || fresh ? [] : [0, chosen],
-      tone: "bad",
+      compare: verified ? [opponent, 0] : null,
+      mark: verified && !fresh ? [0, chosen] : [],
+      tone: verified ? "bad" : "blue",
       zero: fresh,
     };
     const choices = [1, 3, 5, "new"]
@@ -623,6 +679,77 @@
           `<button type="button" data-ma="trial" data-i="${id}" aria-pressed="${chosen === id}" class="${chosen === id ? "chosen" : ""}">${id === "new" ? `${icon(7)}${icon(8)} <span>Twee nieuwe symbolen</span>` : `${icon(id)}<span>${name(id)}</span>`}${s.tried.includes(id) ? '<span class="tried">bekeken</span>' : ""}</button>`,
       )
       .join("");
+    let reasoning = "";
+    if (chosen != null) {
+      const label = fresh ? "twee nieuwe symbolen" : name(chosen);
+      const select = (part, caption, values) => {
+        const key = "trial" + part + "_" + chosen;
+        s.questions[key] = caption + " bij " + label + " op kaart A";
+        return (
+          "<label>" +
+          caption +
+          '<select data-answer="' +
+          key +
+          '"><option value="">Kies</option>' +
+          values
+            .map(
+              ([v, l]) =>
+                '<option value="' +
+                v +
+                '" ' +
+                (s.answers[key] === v ? "selected" : "") +
+                ">" +
+                text(l) +
+                "</option>",
+            )
+            .join("") +
+          "</select></label>"
+        );
+      };
+      reasoning =
+        '<section class="trial-explanation"><p>Onderzoek je keuze en vul de vergelijking aan.</p><div class="trial-fields">' +
+        select("Rule", "Welke voorwaarde wordt geschonden?", [
+          ["1", "1 · Verschillende symbolen"],
+          ["2", "2 · Precies één overlap"],
+          ["3", "3 · Geen symbool op alle kaarten"],
+        ]) +
+        select("Card", "Met welke kaart ontstaat het probleem?", [
+          ["start", "Startkaart"],
+          ["1", "Kaart B"],
+          ["2", "Kaart C"],
+          ["out", "Buitenstaander"],
+        ]) +
+        select("Overlap", "Hoeveel gedeelde symbolen hebben deze kaarten?", [
+          ["0", "0"],
+          ["1", "1"],
+          ["2", "2"],
+        ]) +
+        '</div><button type="button" data-ma="trialCheck">Controleer deze vergelijking</button><p data-trial-feedback role="status">' +
+        (verified
+          ? "Deze vergelijking klopt. Je ziet het probleem nu in de afbeelding."
+          : "") +
+        "</p></section>";
+    }
+    const blank = (key) =>
+      '<input type="text" inputmode="numeric" maxlength="2" data-answer="' +
+      key +
+      '" aria-label="' +
+      text(s.questions[key]) +
+      '" value="' +
+      text(s.answers[key]) +
+      '">';
+    const guided =
+      '<section class="guided-proof"><h3>Maak je redenering af</h3><p>Op iedere kaart staan ' +
+      blank("groupSymbols") +
+      " verschillende symbolen. De buitenstaander deelt " +
+      blank("outsideStart") +
+      " symbool met de startkaart. Elke kaart in de groep moet " +
+      blank("groupOverlap") +
+      " symbool met de buitenstaander delen.</p><p>Er blijven " +
+      blank("availableSymbols") +
+      " symbolen van de buitenstaander over. Omdat elk groepslid een ander symbool nodig heeft, passen er maximaal " +
+      blank("limit") +
+      " kaarten in de groep.</p></section>";
     return (
       title(
         "Kan kaart A ook bestaan?",
@@ -630,13 +757,17 @@
       ) +
       visual(
         proofBoard(frame) + pairCaption(frame),
-        "Kies hieronder een symbool van de buitenstaander. Probeer daarna twee symbolen die op geen van de getoonde kaarten staan.",
+        "Kies een mogelijkheid voor kaart A en onderzoek zelf of alle spelvoorwaarden blijven gelden.",
       ) +
       `<div class="trialbar"><strong>Leg op kaart A</strong><div class="trialchoices">${choices}<button type="button" class="quiet" data-ma="resetTrial" ${chosen == null ? "disabled" : ""}>Wis keuze</button></div></div>` +
-      (chosen == null
-        ? ""
-        : `<div class="trial-result">${fresh ? `A heeft nu drie verschillende symbolen. De buitenstaander heeft ${[1, 3, 5].map(name).join(", ")}. Welk symbool zouden ze nog kunnen delen?` : `Bekijk de omcirkelde symbolen op ${names[opponent].toLowerCase()} en kaart A. Welke spelregel loopt hier mis?`}</div>`) +
-      `<div class="checkpoint-proof"><div>${field("limit", "Aantal kaarten")}${hintBlock(1)}</div><div>${field("whyLimit", "Beschrijf ook wat er gebeurt als alle vrije plekken nieuwe symbolen krijgen.", true)}${feedback()}</div></div>`
+      reasoning +
+      rules() +
+      guided +
+      hintBlock(1) +
+      "<details><summary>Extra toelichting opschrijven</summary>" +
+      field("whyLimit", "Leg je redenering uit.", true) +
+      "</details>" +
+      feedback()
     );
   }
 
@@ -654,7 +785,7 @@
     return (
       title(
         "Hoeveel kaarten kan het mini-Dobble-spel maximaal bevatten?",
-        "Gebruik je resultaat voor één groep. Tel de groepen en neem ook de startkaart mee.",
+        "Hoeveel kaarten zijn er maximaal in het hele spel, inclusief de startkaart? Gebruik wat je al hebt bewezen.",
       ) +
       visual(
         diagram(
@@ -662,9 +793,6 @@
           "0 0 900 238",
           "Eén startkaart en drie groepen met een onbekend aantal kaarten.",
         ),
-      ) +
-      note(
-        "Je zoekt een bovengrens. Een groep mag ook kleiner zijn. Of je de grens bereikt, hangt af van de kaarten die je kunt maken.",
       ) +
       field("miniTotal", "Een aantal of berekening") +
       hintBlock(2) +
@@ -693,7 +821,7 @@
     return (
       title(
         "Van drie symbolen naar S",
-        "Stel dat iedere kaart S verschillende symbolen bevat. De andere twee spelvoorwaarden blijven gelden. Werkt jullie redenering dan nog?",
+        "Overleg nu met je groepje. Deel jullie bevindingen voor drie symbolen en onderzoek samen hoe je dezelfde redenering voor S symbolen gebruikt.",
       ) +
       visual(
         diagram(
@@ -704,9 +832,7 @@
           "Een startkaart met S symbolen en een groep voor elk mogelijk gedeeld symbool.",
         ),
       ) +
-      note(
-        "Hoeveel symbolen van de buitenstaander kun je in een groep gebruiken als S verandert?",
-      )
+      "<p>Gebruik de volgende pagina om jullie algemene bewijs op te schrijven. De startkaart bepaalt nog steeds de groepen en één symbool van de buitenstaander is al gebruikt.</p>"
     );
   }
 
@@ -714,10 +840,11 @@
     return (
       title(
         "Bewijs de algemene stelling",
-        "Noem het aantal kaarten N. Leid een bovengrens af voor N bij S symbolen per kaart. Denk terug aan de drie spelvoorwaarden.",
+        "Overleg samen en noem het aantal kaarten N. Leid een bovengrens af en schrijf jullie redenering in drie delen. Het rekenvoorbeeld heeft acht symbolen per kaart, zoals het bekende Dobble-spel.",
       ) +
       `<div class="split"><div>${field("groups", "Uitdrukking met S")}${field("perGroup", "Uitdrukking met S")}${field("formula", "Typ je formule, eventueel met N ≤ ervoor.")}${field("example", "Aantal kaarten")}</div>
-    <div>${field("proof", "Leg uit hoe je de kaarten indeelt, waarom er een buitenstaander bestaat en hoe je de kaarten telt.", true)}${hintBlock(3)}${feedback()}</div></div>`
+    <div class="proof-parts">${field("proofGroups", "Schrijf jullie redenering.", true)}${hintBlock(3, 0, 1)}${field("proofPerGroup", "Schrijf jullie redenering.", true)}${hintBlock(3, 1, 4)}${field("proofTotal", "Schrijf jullie redenering.", true)}${hintBlock(3, 4, 6)}${s.answers.proof ? "<details><summary>Eerder opgeslagen bewijs</summary><p>" + text(s.answers.proof) + "</p></details>" : ""}${feedback()}</div></div>` +
+      rules()
     );
   }
   // Coefficients in order of increasing powers of S. Comparison works for the
@@ -835,11 +962,26 @@
 
   const exerciseKeys = [
     ["sort", "whyGroup"],
-    ["limit", "whyLimit"],
+    [
+      "groupSymbols",
+      "outsideStart",
+      "groupOverlap",
+      "availableSymbols",
+      "limit",
+      "whyLimit",
+    ],
     ["miniTotal"],
-    ["groups", "perGroup", "formula", "example", "proof"],
+    [
+      "groups",
+      "perGroup",
+      "formula",
+      "example",
+      "proofGroups",
+      "proofPerGroup",
+      "proofTotal",
+      "proof",
+    ],
   ];
-  const openKeys = new Set(["whyGroup", "whyLimit", "proof"]);
   function checkExercise(q) {
     const a = s.answers;
     const numeric = (input, value) => {
@@ -858,7 +1000,16 @@
         (cards, index) =>
           cards.includes(s.sort[index]) && [0, 1, 2].includes(s.sort[index]),
       );
-    if (q === 1) result.limit = numeric(a.limit, 2);
+    if (q === 1) {
+      for (const [key, value] of Object.entries({
+        groupSymbols: 3,
+        outsideStart: 1,
+        groupOverlap: 1,
+        availableSymbols: 2,
+        limit: 2,
+      }))
+        result[key] = numeric(a[key], value);
+    }
     if (q === 2) result.miniTotal = numeric(a.miniTotal, 7);
     if (q === 3) {
       result.groups = equals(a.groups, [0, 1]);
@@ -870,7 +1021,15 @@
       result.example = numeric(a.example, s.example * (s.example - 1) + 1);
     }
     Object.assign(s.checks, result);
-    const written = exerciseKeys[q].find((key) => openKeys.has(key));
+    const written =
+      q === 0
+        ? ["whyGroup"]
+        : q === 3 &&
+            String(a.proof || "")
+              .trim()
+              .split(/\s+/).length < 8
+          ? ["proofGroups", "proofPerGroup", "proofTotal"]
+          : [];
     let error = "";
     const incorrect = Object.keys(result).filter((key) => !result[key]);
     if (incorrect.length) {
@@ -881,22 +1040,46 @@
             : "Een kaart ligt in de verkeerde groep. Vergelijk elke kaart met de startkaart.";
       if (q === 1)
         error =
-          "Controleer je aantal. Wat gebeurt er met de overlap als je toch een derde kaart toevoegt?";
-      if (q === 2)
-        error =
-          "Kijk opnieuw naar het aantal groepen, het maximum per groep en de startkaart.";
+          "Controleer de aantallen in je invulbewijs. Gebruik de buitenstaander en de overlapregel.";
+      if (q === 2) {
+        error = numeric(a.miniTotal, 2)
+          ? "Dit is het maximum per groep. Je zoekt nu het maximum voor het hele spel."
+          : numeric(a.miniTotal, 3)
+            ? "Dit is het aantal groepen. Hoeveel kaarten passen er in iedere groep?"
+            : numeric(a.miniTotal, 4)
+              ? "Je telt elk groepje als één kaart. Gebruik het maximum aantal kaarten per groep."
+              : numeric(a.miniTotal, 6)
+                ? "Je bent waarschijnlijk de startkaart vergeten mee te tellen."
+                : "Gebruik het aantal groepen en het maximum per groep om de kaarten te tellen. Denk ook aan de startkaart.";
+        s.adaptiveHints ||= [];
+        if (!s.adaptiveHints.some((h) => h.answer === a.miniTotal))
+          s.adaptiveHints.push({
+            question: "miniTotal",
+            answer: a.miniTotal || "",
+            text: error,
+          });
+      }
       if (q === 3)
         error =
           "Controleer de gemarkeerde velden. Gebruik S in je formules en vul bij het rekenvoorbeeld een aantal in.";
     } else if (
-      written &&
-      String(a[written] || "")
-        .trim()
-        .split(/\s+/).length < 8
+      written.some(
+        (key) =>
+          String(a[key] || "")
+            .trim()
+            .split(/\s+/).length < (q === 0 ? 8 : 4),
+      )
     ) {
       error =
         "Werk je redenering uit in een volledige zin. Je docent leest jullie uitleg.";
-      incorrect.push(written);
+      incorrect.push(
+        ...written.filter(
+          (key) =>
+            String(a[key] || "")
+              .trim()
+              .split(/\s+/).length < (q === 0 ? 8 : 4),
+        ),
+      );
     }
     s.attempts[q]++;
     s.passed[q] = !error;
@@ -924,8 +1107,8 @@
     );
     message(
       error ||
-        (written
-          ? "De controleerbare antwoorden kloppen. Je docent leest jullie bewijs. Je kunt verder."
+        (written.length
+          ? "De controleerbare antwoorden kloppen. Je docent leest jullie bewijs. Je hebt een bovengrens gevonden. Of die grens haalbaar is, hangt af van de kaarten die je kunt maken."
           : "Jullie berekening klopt. Je kunt verder."),
       !error,
     );
@@ -966,14 +1149,24 @@
       stepList.scrollLeft = stepListLeft;
       const current = stepList.querySelector('[aria-current="step"]');
       if (current && getComputedStyle(stepList).overflowY === "auto") {
-        const top=current.offsetTop-stepList.offsetTop;
-        if(top<stepList.scrollTop)stepList.scrollTop=top;
-        else if(top+current.offsetHeight>stepList.scrollTop+stepList.clientHeight)stepList.scrollTop=top+current.offsetHeight-stepList.clientHeight;
+        const top = current.offsetTop - stepList.offsetTop;
+        if (top < stepList.scrollTop) stepList.scrollTop = top;
+        else if (
+          top + current.offsetHeight >
+          stepList.scrollTop + stepList.clientHeight
+        )
+          stepList.scrollTop =
+            top + current.offsetHeight - stepList.clientHeight;
       }
       if (current && getComputedStyle(stepList).overflowX === "auto") {
-        const left=current.offsetLeft-stepList.offsetLeft;
-        if(left<stepList.scrollLeft)stepList.scrollLeft=left;
-        else if(left+current.offsetWidth>stepList.scrollLeft+stepList.clientWidth)stepList.scrollLeft=left+current.offsetWidth-stepList.clientWidth;
+        const left = current.offsetLeft - stepList.offsetLeft;
+        if (left < stepList.scrollLeft) stepList.scrollLeft = left;
+        else if (
+          left + current.offsetWidth >
+          stepList.scrollLeft + stepList.clientWidth
+        )
+          stepList.scrollLeft =
+            left + current.offsetWidth - stepList.clientWidth;
       }
     }
     if (returnFocus && action) {
@@ -992,6 +1185,11 @@
   function announce(value) {
     host.querySelector("[data-math-announcement]").textContent = value;
   }
+  function listLegacyHints() {
+    return (
+      s.usedHintTexts?.[3] || (s.hintTexts?.[3] || []).slice(0, s.hints[3] || 0)
+    );
+  }
 
   function handleClick(event) {
     const button = event.target.closest("[data-ma]");
@@ -1000,9 +1198,40 @@
     const id = button.dataset.i === "new" ? "new" : Number(button.dataset.i);
     const q = assessed.indexOf(pageIndex);
     let announcement = "";
-    if (action === "hint") {
-      s.hints[q] = Math.min(hints[q].length, s.hints[q] + 1);
-      announcement = hints[q][s.hints[q] - 1];
+    if (action === "startAnswer") {
+      s.answers.startGroups = String(id);
+      delete s.checks.startGroups;
+    } else if (action === "startHint") {
+      s.startHints = Math.min(3, (s.startHints || 0) + 1);
+      s.startHintTexts = [...startHintTexts];
+      announcement = startHintTexts[s.startHints - 1];
+    } else if (action === "hint") {
+      const first = Number(button.dataset.first || 0),
+        last = Number(button.dataset.last || hints[q].length);
+      if (q === 3) {
+        if (!s.hintGroups) {
+          s.legacyHintTexts = listLegacyHints();
+          s.hintGroups = {};
+        }
+        s.hintGroups[first] = Math.min(
+          last - first,
+          (s.hintGroups[first] || 0) + 1,
+        );
+        s.usedHintTexts ||= {};
+        s.usedHintTexts[3] = [
+          ...new Set([
+            ...(s.legacyHintTexts || []),
+            ...Object.entries(s.hintGroups).flatMap(([offset, count]) =>
+              hints[3].slice(Number(offset), Number(offset) + count),
+            ),
+          ]),
+        ];
+        s.hints[3] = s.usedHintTexts[3].length;
+        announcement = hints[3][first + s.hintGroups[first] - 1];
+      } else {
+        s.hints[q] = Math.min(hints[q].length, s.hints[q] + 1);
+        announcement = hints[q][s.hints[q] - 1];
+      }
     } else if (action === "pick") {
       s.selected = s.selected === id ? null : id;
       announcement =
@@ -1015,18 +1244,63 @@
       s.selected = null;
       s.passed[0] = false;
       delete s.checks.sort;
-    } else if (action === "demoPrev" || action === "demoNext" || action === "demoJump") {
-      if (action === "demoJump" && (id<0 || id>Math.max(s.demoMax || 0,s.demoSeen ? proofFrames.length-1 : s.demo))) return;
+    } else if (
+      action === "demoPrev" ||
+      action === "demoNext" ||
+      action === "demoJump"
+    ) {
+      if (
+        action === "demoJump" &&
+        (id < 0 ||
+          id >
+            Math.max(
+              s.demoMax || 0,
+              s.demoSeen ? proofFrames.length - 1 : s.demo,
+            ))
+      )
+        return;
       s.demo = Math.min(
         proofFrames.length - 1,
-        Math.max(0, action === "demoJump" ? id : s.demo + (action === "demoPrev" ? -1 : 1)),
+        Math.max(
+          0,
+          action === "demoJump"
+            ? id
+            : s.demo + (action === "demoPrev" ? -1 : 1),
+        ),
       );
-      s.demoMax = Math.max(s.demoMax || 0,s.demo);
+      s.demoMax = Math.max(s.demoMax || 0, s.demo);
       if (s.demo === proofFrames.length - 1) s.demoSeen = true;
       announcement = `Denkstap ${s.demo + 1}. ${proofFrames[s.demo].title}. ${proofFrames[s.demo].desc}`;
     } else if (action === "trial") {
       s.trial = id;
       if (!s.tried.includes(id)) s.tried.push(id);
+    } else if (action === "trialCheck") {
+      const chosen = s.trial;
+      if (chosen == null) return;
+      const correct =
+        s.answers["trialRule_" + chosen] === "2" &&
+        s.answers["trialCard_" + chosen] ===
+          { 1: "start", 3: "1", 5: "2", new: "out" }[chosen] &&
+        s.answers["trialOverlap_" + chosen] === (chosen === "new" ? "0" : "2");
+      s.trialChecks ||= {};
+      s.trialChecks[chosen] = correct;
+      s.history.push({
+        exercise: "trial",
+        at: new Date().toISOString(),
+        answers: Object.fromEntries(
+          ["Rule", "Card", "Overlap"].map((part) => [
+            "trial" + part + "_" + chosen,
+            s.answers["trial" + part + "_" + chosen] || "",
+          ]),
+        ),
+        completed: correct,
+      });
+      paint(true);
+      host.querySelector("[data-trial-feedback]").textContent = correct
+        ? "Deze vergelijking klopt. Bekijk de gemarkeerde kaarten."
+        : "Vergelijk je gekozen kaarten nog eens en tel hun gedeelde symbolen. Controleer ook de spelvoorwaarden.";
+      notify();
+      return;
     } else if (action === "resetTrial") {
       s.trial = null;
     } else {
@@ -1034,7 +1308,8 @@
     }
     paint(true);
     if (action === "trial")
-      announcement = host.querySelector(".pair-label").textContent;
+      announcement =
+        "Je keuze staat op kaart A. Vul de vergelijking eronder aan.";
     announce(announcement);
     notify();
   }
@@ -1057,18 +1332,81 @@
     host = container;
     pageIndex = index;
     s = state;
+    s.questions = { ...questions, ...s.questions };
     notify = onChange || (() => {});
     host.innerHTML =
       '<div data-math-slide></div><div class="math-sr-only" role="status" data-math-announcement></div>';
     paint();
     host.addEventListener("click", handleClick, { signal: listeners.signal });
     host.addEventListener("input", handleInput, { signal: listeners.signal });
+    host.addEventListener("change", handleInput, { signal: listeners.signal });
+    host.addEventListener(
+      "dragstart",
+      (event) => {
+        const card = event.target.closest('[data-ma="pick"]');
+        if (!card || !event.dataTransfer) return;
+        event.dataTransfer.setData("application/x-dobble-card", card.dataset.i);
+        event.dataTransfer.effectAllowed = "move";
+      },
+      { signal: listeners.signal },
+    );
+    host.addEventListener(
+      "dragover",
+      (event) => {
+        if (
+          event.target.closest(".math-bucket") &&
+          event.dataTransfer.types.includes("application/x-dobble-card")
+        )
+          event.preventDefault();
+      },
+      { signal: listeners.signal },
+    );
+    host.addEventListener(
+      "drop",
+      (event) => {
+        const bucket = event.target.closest(".math-bucket");
+        const value = event.dataTransfer?.getData("application/x-dobble-card");
+        if (!bucket || !/^[0-3]$/.test(value || "")) return;
+        event.preventDefault();
+        const index = Number(value),
+          group = Number(bucket.querySelector('[data-ma="bucket"]').dataset.i);
+        s.sort[index] = group;
+        s.selected = null;
+        s.passed[0] = false;
+        delete s.checks.sort;
+        paint();
+        announce(
+          "Kaart " + letters[index] + " ligt in de groep " + name(group) + ".",
+        );
+        notify();
+      },
+      { signal: listeners.signal },
+    );
   }
 
   function next(index, state) {
+    if (index === 1 && state.checks.startGroups !== true) {
+      state.startAttempts = (state.startAttempts || 0) + 1;
+      state.checks.startGroups = Number(state.answers.startGroups) === 3;
+      state.history.push({
+        exercise: "start",
+        at: new Date().toISOString(),
+        answers: { startGroups: state.answers.startGroups || "" },
+        completed: state.checks.startGroups,
+      });
+      paint();
+      message(
+        state.checks.startGroups
+          ? "Dit klopt. Bekijk hoe de groepen bij de startkaart passen."
+          : "Kies het aantal mogelijke groepen. Kijk naar de symbolen van de startkaart.",
+        state.checks.startGroups,
+      );
+      notify();
+      return false;
+    }
     if (index === 4 && !state.demoSeen) {
       state.demo = Math.min(proofFrames.length - 1, state.demo + 1);
-      state.demoMax = Math.max(state.demoMax || 0,state.demo);
+      state.demoMax = Math.max(state.demoMax || 0, state.demo);
       state.demoSeen = state.demo === proofFrames.length - 1;
       paint();
       announce(
@@ -1083,6 +1421,8 @@
     return false;
   }
   function nextLabel(index, state) {
+    if (index === 1 && state.checks.startGroups !== true)
+      return "Controleer antwoord";
     if (index === 4 && !state.demoSeen) return "Volgende denkstap";
     const q = assessed.indexOf(index);
     if (q >= 0 && !state.passed[q]) return "Controleer antwoord";
