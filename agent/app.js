@@ -400,21 +400,22 @@ function parseCode(text) {
       );
     if (!second) throw Error(`Regel ${first.number}: de beloning ontbreekt.`);
     const reward = second.text.match(
-      /^\s+punten\s*\+=\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+))\s*$/,
+      /^\s*punten\s*([+-])=\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+))\s*$/,
     );
+    if (reward && second.text.match(/^ */)[0].length <= first.text.match(/^ */)[0].length)
+      throw Error(`Regel ${second.number}: spring de beloning verder in dan de if-regel. Tab voegt vier spaties toe.`);
     if (
       !reward ||
-      second.text.match(/^ */)[0].length <= first.text.match(/^ */)[0].length ||
-      !Number.isFinite(Number(reward[1])) ||
-      Math.abs(Number(reward[1])) > 1000000
+      !Number.isFinite(Number(reward[2])) ||
+      Math.abs(Number(reward[2])) > 1000000
     )
       throw Error(
-        `Regel ${second.number}: spring vier spaties in en schrijf bijvoorbeeld punten += 3.`,
+        `Regel ${second.number}: gebruik punten += 3 om punten te geven of punten -= 3 om punten af te trekken.`,
       );
     parsed.push({
       id: condition[1],
       label: NAMES[condition[1]],
-      points: Number(reward[1]),
+      points: Number(reward[2]) * (reward[1] === "-" ? -1 : 1),
       enabled: true,
     });
   }

@@ -104,10 +104,12 @@
                       Gebruik een voorwaarde met een ingesprongen beloning. Elke
                       voorwaarde begint met <code>if</code> en eindigt met een
                       dubbele punt. Een beloning past <code>punten</code> aan
-                      met <code>+=</code>.
+                      met <code>+=</code> of <code>-=</code>.
                     </p>
                     <pre>if win:
-    punten += 3</pre><div id="conditionReference"></div>
+    punten += 3
+if lose:
+    punten -= 3</pre><div id="conditionReference"></div>
                   </div>
                 </details>
                 <button id="applyCode" class="secondary">
