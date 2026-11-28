@@ -8,7 +8,7 @@ const tour = (() => {
   const copy = document.getElementById("tourCopy");
   const next = document.getElementById("tourNext");
   const back = document.getElementById("tourBack");
-  let target, step = 0, frame = 0;
+  let target, step = 0, frame = 0, previousPage = "", initialScroll = 0;
 
   function steps() {
     const python = design.mode === "code";
@@ -19,41 +19,33 @@ const tour = (() => {
         ? "Schrijf hier je als-regels. Met punten += 3 geef je drie punten als de voorwaarde geldt. Gebruik Codehulp voor de beschikbare voorwaarden."
         : "Kies een voorwaarde en voeg een blok toe. Vul daarna in hoeveel punten je agent voor dat gedrag krijgt of verliest."],
       ["train", "#trainBtn", "Start een training", "Kies hoeveel potjes je agent oefent. Met Start training test je de beloningsregels die je zojuist hebt ingesteld."],
-      ["train", "#outputPanel", "Lees je resultaten", "Hier zie je de leercurve en het resultaat op nieuwe testpotjes. Vergelijk de winkans en zoekstappen. Bij Alle statistieken zie je de gekozen strategieën."]
+      ["train", hasCurrent() ? "#trainingResults .stat-strip" : "#trainingEmpty", "Lees je resultaten", "Na de training zie je hier de leercurve, winkans, zoekstappen en gekozen strategieën. Deze resultaten komen uit nieuwe testpotjes."]
     ];
   }
 
   function place(scroll = false) {
     if (!layer.open || !target) return;
     const width = layer.clientWidth, height = layer.clientHeight;
-    const gap = 10, pad = 6;
+    const gap = 14, pad = 6;
     let rect = target.getBoundingClientRect();
     const tipWidth = tip.offsetWidth, tipHeight = tip.offsetHeight;
-    const right = width - rect.right >= tipWidth + 2 * gap;
-    const left = rect.left >= tipWidth + 2 * gap;
-    const available = Math.max(20, height - (left || right ? 2 * gap : tipHeight + 3 * gap));
+    const side = width >= 940;
+    const compact = height < 260;
+    const x = side ? width-tipWidth-gap : (width-tipWidth)/2;
+    const y = side || compact ? gap : height-tipHeight-gap;
+    const availableBottom = side || compact ? height-gap : y-gap;
+    ring.hidden = compact;
     if (scroll) {
-      const ideal = (available - Math.min(available, rect.height)) / 2 + gap;
-      window.scrollBy({top:rect.top - ideal,behavior:"instant"});
+      let delta = 0;
+      if (rect.top < gap) delta = rect.top-gap;
+      else if (rect.bottom > availableBottom) delta = Math.min(rect.top-gap,rect.bottom-availableBottom);
+      if (Math.abs(delta)>gap) window.scrollBy({top:delta,behavior:"instant"});
       rect = target.getBoundingClientRect();
     }
     const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
     const x1 = clamp(rect.left-pad, 1, width-1), x2 = clamp(rect.right+pad, x1+1, width-1);
-    const y1 = clamp(rect.top-pad, 1, height-1);
-    let y2 = clamp(rect.bottom+pad, y1+1, height-1);
-    let x, y;
-    if (right || left) {
-      x = right ? x2+gap : x1-tipWidth-gap;
-      y = clamp((y1+y2-tipHeight)/2, gap, height-tipHeight-gap);
-    } else {
-      x = clamp((x1+x2-tipWidth)/2, 8, width-tipWidth-8);
-      if (height-y2 >= tipHeight+2*gap) y = y2+gap;
-      else if (y1 >= tipHeight+2*gap) y = y1-tipHeight-gap;
-      else {
-        y = height-tipHeight-gap;
-        y2 = Math.min(y2, y-gap);
-      }
-    }
+    const y1 = clamp(rect.top-pad, 1, availableBottom-1);
+    const y2 = clamp(rect.bottom+pad, y1+1, availableBottom);
     Object.assign(ring.style, { left:x1+"px", top:y1+"px", width:(x2-x1)+"px", height:Math.max(1,y2-y1)+"px" });
     Object.assign(tip.style, { left:x+"px", top:y+"px" });
   }
@@ -61,6 +53,8 @@ const tour = (() => {
   function show() {
     const [page, selector, heading, body] = steps()[step];
     switchPage(page);
+    if (page !== previousPage) window.scrollTo({top:0,behavior:"instant"});
+    previousPage = page;
     target = document.querySelector(selector);
     title.textContent = heading;
     copy.textContent = body;
@@ -77,7 +71,7 @@ const tour = (() => {
     document.body.classList.remove("touring");
     target = null;
     switchPage("design");
-    window.scrollTo(0,0);
+    window.scrollTo({top:initialScroll,behavior:"instant"});
     document.getElementById("repeatTour").focus({preventScroll:true});
   }
   function start() {
@@ -85,6 +79,8 @@ const tour = (() => {
     tourSeen = true;
     persist();
     step = 0;
+    previousPage = "";
+    initialScroll = window.scrollY;
     document.body.classList.add("touring");
     layer.showModal();
     show();

@@ -122,6 +122,7 @@
     } else if (page===16) slide.innerHTML = reflection();
     else slide.innerHTML = finish();
     nav();
+    if (page !== visiblePage) slide.scrollTop = 0;
     if (focus) { if (view) frame.focus({preventScroll:true}); else slide.querySelector('h2')?.focus({preventScroll:true}); window.scrollTo(0,0); }
     visiblePage = page;
   }

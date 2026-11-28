@@ -589,12 +589,13 @@
     const controls = `<div class="step-navigation"><button type="button" data-ma="demoPrev" ${step === 0 ? "disabled" : ""}>Vorige denkstap</button>
     <div class="step-track" aria-hidden="true">${proofFrames.map((_, i) => `<span class="${i <= step ? "done" : ""} ${i === step ? "active" : ""}"></span>`).join("")}</div>
     <button type="button" class="primary" data-ma="demoNext" ${step === proofFrames.length - 1 ? "disabled" : ""}>Volgende denkstap</button></div>`;
-    return (
-      `<div class="math-step-count">Denkstap ${step + 1} van ${proofFrames.length}</div>` +
-      title(frame.title, frame.desc) +
-      visual(proofBoard(frame) + pairCaption(frame)) +
-      controls
-    );
+    const reached = s.demoSeen ? proofFrames.length-1 : Math.max(s.demoMax || 0,step);
+    const list = proofFrames.map((item,i)=>`<li><button type="button" data-ma="demoJump" data-i="${i}" ${i===step?'aria-current="step"':''} ${i>reached?'disabled':''}><span>${i+1}</span>${item.title}</button></li>`).join("");
+    return `<section class="proof-workspace"><header><h2 tabindex="-1">Waarom is de groepsgrootte begrensd?</h2></header>
+      <div class="proof-workspace-body"><nav class="math-step-list" aria-label="Denkstappen van het bewijs"><ol>${list}</ol></nav>
+      <div class="proof-stage"><div class="proof-explanation"><div class="math-step-count">Denkstap ${step+1} van ${proofFrames.length}</div><h3>${frame.title}</h3><p>${frame.desc}</p></div>
+      <div class="proof-visual">${proofBoard(frame)}<div class="proof-pair">${pairCaption(frame) || '<p>Vergelijk de drie kaarten in de groep.</p>'}</div></div>
+      ${controls}</div></div></section>`;
   }
 
   function cardA() {
@@ -955,7 +956,26 @@
     const focus = document.activeElement;
     const action = focus?.dataset.ma;
     const id = focus?.dataset.i;
+    const previousStepList = host.querySelector(".math-step-list");
+    const stepListScroll = previousStepList?.scrollTop || 0;
+    const stepListLeft = previousStepList?.scrollLeft || 0;
     host.querySelector("[data-math-slide]").innerHTML = slides[pageIndex]();
+    const stepList = host.querySelector(".math-step-list");
+    if (stepList) {
+      stepList.scrollTop = stepListScroll;
+      stepList.scrollLeft = stepListLeft;
+      const current = stepList.querySelector('[aria-current="step"]');
+      if (current && getComputedStyle(stepList).overflowY === "auto") {
+        const top=current.offsetTop-stepList.offsetTop;
+        if(top<stepList.scrollTop)stepList.scrollTop=top;
+        else if(top+current.offsetHeight>stepList.scrollTop+stepList.clientHeight)stepList.scrollTop=top+current.offsetHeight-stepList.clientHeight;
+      }
+      if (current && getComputedStyle(stepList).overflowX === "auto") {
+        const left=current.offsetLeft-stepList.offsetLeft;
+        if(left<stepList.scrollLeft)stepList.scrollLeft=left;
+        else if(left+current.offsetWidth>stepList.scrollLeft+stepList.clientWidth)stepList.scrollLeft=left+current.offsetWidth-stepList.clientWidth;
+      }
+    }
     if (returnFocus && action) {
       const target = [...host.querySelectorAll("[data-ma]")].find(
         (button) => button.dataset.ma === action && button.dataset.i === id,
@@ -995,11 +1015,13 @@
       s.selected = null;
       s.passed[0] = false;
       delete s.checks.sort;
-    } else if (action === "demoPrev" || action === "demoNext") {
+    } else if (action === "demoPrev" || action === "demoNext" || action === "demoJump") {
+      if (action === "demoJump" && (id<0 || id>Math.max(s.demoMax || 0,s.demoSeen ? proofFrames.length-1 : s.demo))) return;
       s.demo = Math.min(
         proofFrames.length - 1,
-        Math.max(0, s.demo + (action === "demoPrev" ? -1 : 1)),
+        Math.max(0, action === "demoJump" ? id : s.demo + (action === "demoPrev" ? -1 : 1)),
       );
+      s.demoMax = Math.max(s.demoMax || 0,s.demo);
       if (s.demo === proofFrames.length - 1) s.demoSeen = true;
       announcement = `Denkstap ${s.demo + 1}. ${proofFrames[s.demo].title}. ${proofFrames[s.demo].desc}`;
     } else if (action === "trial") {
@@ -1046,6 +1068,7 @@
   function next(index, state) {
     if (index === 4 && !state.demoSeen) {
       state.demo = Math.min(proofFrames.length - 1, state.demo + 1);
+      state.demoMax = Math.max(state.demoMax || 0,state.demo);
       state.demoSeen = state.demo === proofFrames.length - 1;
       paint();
       announce(

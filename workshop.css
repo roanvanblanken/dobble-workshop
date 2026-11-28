@@ -41,3 +41,20 @@ dialog button:focus-visible,#lesson select:focus-visible{outline:3px solid #438a
 #lesson .tiny-arrow{width:42px;margin:auto}
 @media(max-width:760px){#lesson .transition-art{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);gap:6px;padding:20px 8px}#lesson .transition-art img{width:92px}#lesson .tiny-arrow{width:26px}#lesson .deck-pic{min-height:90px}#lesson .deck-pic svg{margin:0 -4px}#lesson #agent{height:calc(100dvh - 120px)}}
 @media(max-width:550px){#lesson .name-grid{grid-template-columns:1fr}#lesson #storage-info{order:3;width:100%;margin:0;min-height:36px}#lesson .nav{row-gap:2px}#lesson #agent{height:calc(100dvh - 158px)}}
+body.learning{overflow:hidden}
+#lesson{height:100dvh;min-height:0;padding:clamp(10px,1.8vh,20px) clamp(10px,2vw,26px);gap:10px}
+#lesson .topbar{flex:none;min-height:20px}
+#lesson .panel{flex:1;min-height:0}
+#lesson .slide{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;animation:none;overflow-anchor:none}
+#lesson #agent{flex:1;min-height:0;height:0}
+#lesson .nav{flex:none;min-height:63px}
+#lesson #notice{flex:none;margin-top:0}
+#lesson .welcome{margin:clamp(4px,3vh,24px) auto}
+@media(min-width:761px) and (max-height:800px){
+  #lesson .slide{padding:20px 28px}
+  #lesson h2{font-size:clamp(26px,2.8vw,35px)}
+  #lesson p{font-size:16px;line-height:1.45}
+  #lesson .visual{margin-top:12px}
+  #lesson .diagram{max-height:260px}
+  #lesson .transition-art{margin:16px auto;padding:18px}
+}
