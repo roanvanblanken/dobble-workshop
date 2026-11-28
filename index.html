@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#102e51">
+  <meta name="referrer" content="no-referrer">
+  <title>De wiskunde, patronen en AI achter Dobble</title>
+  <link rel="stylesheet" href="./reference.css">
+  <link rel="stylesheet" href="./workshop.css">
+  <link rel="stylesheet" href="./math.css">
+  <script defer src="./config.js"></script>
+  <script defer src="./intro.js"></script>
+  <script defer src="./math.js"></script>
+  <script defer src="./storage.js"></script>
+  <script defer src="./workshop.js"></script>
+</head>
+<body>
+  <section class="screen" id="screen">
+    <canvas id="symbols" aria-hidden="true"></canvas>
+    <main id="intro">
+      <h1>De wiskunde, patronen en AI achter Dobble</h1>
+      <button id="start" type="button">Start <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+    </main>
+  </section>
+  <section id="lesson" hidden aria-label="Dobble Workshop">
+    <header class="topbar"><strong id="section-name">Dobble · Workshop</strong><div class="progress" id="progress" aria-hidden="true"></div><span id="counter"></span></header>
+    <div class="panel">
+      <div id="slide" class="slide"></div>
+      <iframe id="agent" hidden title="Werkruimte voor jullie Dobble-agent"></iframe>
+      <div id="notice" role="alert" hidden></div>
+      <footer class="nav">
+        <button id="back" type="button">← Vorige</button>
+        <button id="storage-info" type="button" class="quiet" aria-haspopup="dialog"><span id="save-status">Op dit apparaat</span></button>
+        <div class="navright"><button id="next" type="button" class="primary">Volgende →</button></div>
+      </footer>
+    </div>
+  </section>
+  <dialog id="storage-dialog" aria-labelledby="storage-title">
+    <h2 id="storage-title">Jullie voortgang</h2>
+    <p id="storage-detail"></p>
+    <div class="dialog-actions"><button id="export" type="button">Download antwoorden (.json)</button><button id="retry" type="button" hidden>Opnieuw opslaan</button><button type="button" data-close>Sluiten</button></div>
+  </dialog>
+  <dialog id="submit-dialog" aria-labelledby="submit-title">
+    <h2 id="submit-title">Zijn jullie klaar om in te leveren?</h2>
+    <p>Controleer jullie antwoorden en experimenten. Na het inleveren wordt dit werk afgesloten.</p>
+    <div class="dialog-actions"><button type="button" data-close>Nog even terug</button><button id="confirm-submit" type="button" class="primary">Definitief inleveren</button></div>
+  </dialog>
+</body>
+</html>

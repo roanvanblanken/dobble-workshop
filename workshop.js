@@ -1,0 +1,211 @@
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const store = window.WorkshopStorage;
+  const questions = [
+    'Welke beloningsregels werkten goed voor jullie agent? Leg uit waarom.',
+    'Welke regels werkten minder goed? Waaraan zagen jullie dat?',
+    'Welke zoekstrategie koos jullie agent het vaakst? Hoe verklaren jullie dat?',
+    'Bekijkt de agent met het hoogste winpercentage ook de minste symbolen? Gebruik jullie resultaten.',
+    'Wat veranderde er toen jullie de spelinstellingen aanpasten?',
+    'Werkt dezelfde beloningsfunctie even goed bij verschillende spelvarianten? Vergelijk jullie resultaten.',
+    'Wat leert jullie agent tijdens de training en wat ligt van tevoren vast?'
+  ];
+  const stages = ['Namen','Informatica-achtergrond','Python-ervaring','Spelregels','Startkaart','Kaarten ordenen','Buitenstaander','Gedeelde symbolen','Kaart A','Mini-Dobble','Generaliseren','Bewijs','Van wiskunde naar AI','Agent ontwerpen','Agent trainen','Spelen','Reflectie','Ingeleverd'];
+  const agentViews = {13:'design',14:'train',15:'play'};
+  let session, frameReady = false, visiblePage = -1, saveDetail = '', exported = false;
+  const frame = $('agent'), slide = $('slide');
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const percent = value => Number.isFinite(value) ? (value*100).toLocaleString('nl-NL',{maximumFractionDigits:1}) + '%' : '—';
+  const stamp = () => new Date().toISOString();
+  function create(id, workshopId) {
+    return {id,workshopId,version:'1.0',names:['','',''],informatics:[null,null,null],python:null,mode:'blocks',
+      startedAt:stamp(),updatedAt:stamp(),page:0,furthest:0,progress:0,stage:stages[0],math:WorkshopMath.create(),
+      agent:null,runs:[],games:[],reflection:{questions,answers:{},selected:[]},submittedAt:null,isTest:new URLSearchParams(location.search).get('test') === '1'};
+  }
+  function save(immediate = false) {
+    session.updatedAt = stamp();
+    session.progress = Math.round(100 * session.furthest / (stages.length - 1));
+    store.change(session,immediate);
+  }
+  function notify(message) {
+    $('notice').hidden = !message;
+    $('notice').textContent = message || '';
+    if (message) $('notice').scrollIntoView({block:'nearest'});
+  }
+  function heading(title,description) {
+    return '<h2 tabindex="-1">'+title+'</h2><p>'+description+'</p>';
+  }
+  function binary(field,value,code = false) {
+    return '<div class="binary '+(code?'code-choice':'')+'">'+[true,false].map(v =>
+      '<button type="button" class="'+(v?'yes':'no')+'" data-choice="'+field+'" data-value="'+v+'" aria-pressed="'+(value === v)+'">'+
+      (code?'&lt; ':'')+(v?'Ja':'Nee')+(code?' /&gt;':'')+'</button>').join('')+'</div>';
+  }
+  function onboarding(page) {
+    let content;
+    if (page === 0) {
+      content = heading('Wat zijn jullie namen?','Gebruik jullie voornamen of de namen die jullie met de docent hebben afgesproken.')+
+        '<div class="group-size"><span>Groepsgrootte</span>'+[2,3,4].map(size=>'<button data-size="'+size+'" aria-label="'+size+' leerlingen" aria-pressed="'+(size===session.names.length)+'">'+size+'</button>').join('')+'</div>'+
+        '<div class="name-grid">'+session.names.map((name,i)=>'<div class="field"><label for="name-'+i+'">Leerling '+(i+1)+'</label><input type="text" id="name-'+i+'" data-name="'+i+'" maxlength="48" autocomplete="off" value="'+escape(name)+'"></div>').join('')+'</div>';
+    } else if (page === 1) {
+      content = heading('Volg je informatica?','Geef voor iedereen in jullie groep een antwoord.')+session.names.map((name,i)=>'<div class="member" role="group" aria-label="'+escape(name)+'"><strong>'+escape(name)+'</strong>'+binary(i,session.informatics[i])+'</div>').join('');
+    } else {
+      content = '<div class="code-mark" aria-hidden="true">&lt;/&gt;</div>'+heading('Kunnen jullie programmeren in Python?','Met Python schrijven jullie de beloningsregels in code. Met blokken bouwen jullie dezelfde regels op. Jullie kunnen later wisselen.')+binary('python',session.python,true);
+    }
+    return '<div class="welcome">'+content+'</div>';
+  }
+  function transition() {
+    return heading('Hoe slim wordt jullie Dobble-agent?','Jullie hebben een bovengrens gevonden voor het aantal kaarten. Wat betekenen andere kaarten en spelregels voor de speelbaarheid?')+
+      '<p>Train een AI-agent en ontdek hoe zijn winkans verandert als jullie de spelregels of beloningen aanpassen.</p>'+
+      '<div class="visual transition-art"><div><img src="./cards.svg" alt="Drie Dobble-kaarten"><h3>Verander het spel</h3></div><svg class="tiny-arrow" aria-hidden="true" viewBox="0 0 50 28" fill="none" stroke="#7199ca" stroke-width="2.5"><path d="M2 14h43M34 4l11 10-11 10"/></svg><div><img src="./robot.svg" alt=""><h3>Test jullie agent</h3></div></div>'+
+      '<div class="goal">Jullie uitdaging is om een agent te maken die zo veel mogelijk potjes Dobble wint.</div>';
+  }
+  function comparison() {
+    const runs = session.runs;
+    if (!runs.length) return '<p>Na jullie eerste training verschijnen hier de resultaten.</p>';
+    const selected = session.reflection.selected;
+    const pick = index => {
+      const desired = selected[index] || runs[Math.max(0,runs.length-2+index)]?.id || runs.at(-1).id;
+      return runs.find(run=>run.id===desired) || runs[0];
+    };
+    const pair = runs.length>1 ? [pick(0),pick(1)] : [pick(0)];
+    session.reflection.selected = pair.map(run=>run.id);
+    const selectors = pair.map((run,i)=>'<label>Training '+(i?'B':'A')+'<select data-compare="'+i+'">'+runs.map((item,j)=>'<option value="'+escape(item.id)+'" '+(run.id===item.id?'selected':'')+'>Training '+(j+1)+'</option>').join('')+'</select></label>').join('');
+    const rows = [['Spelvariant',r=>r.params.cards+' kaarten · '+r.params.k+' symbolen · '+r.params.overlap+' overlap'],['Trainingspotjes',r=>r.params.games],
+      ['Gewonnen bij evaluatie',r=>percent(r.evaluation.rate)],['Gemiddelde zoekstappen',r=>Number(r.evaluation.avgSteps).toLocaleString('nl-NL',{maximumFractionDigits:2})],['Winkans vaste baseline',r=>percent(r.baseline.rate)]];
+    return '<div class="experiments">'+selectors+'</div><div class="comparison"><table><thead><tr><th scope="col">Resultaat</th>'+pair.map((_,i)=>'<th scope="col">Training '+(i?'B':'A')+'</th>').join('')+'</tr></thead><tbody>'+
+      rows.map(([name,fn])=>'<tr><th scope="row">'+name+'</th>'+pair.map(run=>'<td>'+escape(fn(run))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  }
+  function reflection() {
+    return '<div class="reflection">'+heading('Wat hebben jullie ontdekt?','Leg jullie antwoorden uit met resultaten uit jullie eigen experimenten.')+
+      '<section class="experiment-compare"><h3>Vergelijk jullie trainingen</h3><div id="compare">'+comparison()+'</div><button class="quiet" data-design>Verder experimenteren</button></section>'+
+      questions.map((q,i)=>'<div class="field"><label for="reflect-'+i+'">'+q+'</label><textarea id="reflect-'+i+'" data-reflect="'+i+'" maxlength="6000">'+escape(session.reflection.answers[i])+'</textarea></div>').join('')+'</div>';
+  }
+  function finish() {
+    const confirmed = store.proxy && !store.dirty;
+    return '<div class="welcome">'+heading(confirmed?'Jullie workshop is ingeleverd':'Jullie workshop is afgerond',confirmed?
+      'De schoolopslag heeft jullie inzending ontvangen. De docent kan jullie antwoorden en experimenten bekijken.':
+      (store.proxy?'De ontvangst is nog niet bevestigd. Houd deze pagina open of geef jullie JSON-bestand aan de docent.':'Download jullie antwoorden en geef het JSON-bestand aan de docent om in te leveren.'))+
+      '<div class="finish-actions"><button data-download>Download jullie antwoorden</button><button class="quiet" data-new>Nieuw groepje starten</button></div></div>';
+  }
+  function nav() {
+    const p = session.page;
+    $('next').hidden = $('back').hidden = p === 17;
+    $('back').disabled = false;
+    $('next').textContent = p>=3&&p<=11 ? (WorkshopMath.nextLabel?.(p-3,session.math) || 'Volgende →') :
+      ({12:'Maak jullie agent →',13:'Naar trainen →',14:'Naar spelen →',15:'Naar de reflectie →',16:'Workshop inleveren'}[p] || 'Volgende →');
+  }
+  function showFrame() {
+    const api = frame.contentWindow.agentWorkshop;
+    if (!frameReady || !api) return;
+    if (session.agent) api.restore(session.agent);
+    api.open(agentViews[session.page] || 'inactive',session.mode);
+  }
+  frame.addEventListener('load',() => {frameReady = true;showFrame()});
+  function render(focus = true, reloadAgent = false) {
+    const page = session.page, view = agentViews[page];
+    if (agentViews[visiblePage] && !view && frameReady) frame.contentWindow.agentWorkshop?.open('inactive');
+    $('lesson').hidden = false; document.body.classList.add('learning');
+    document.dispatchEvent(new Event('workshop-screen'));
+    $('section-name').textContent = 'Dobble · '+(page<3?'Kennismaken':page<12?'Wiskunde':page<16?'Informatica':page===16?'Reflectie':'Workshop');
+    $('counter').textContent = (page+1)+' / '+stages.length;
+    $('progress').innerHTML = stages.map((_,i)=>'<span class="'+(i===page?'current':i<page?'done':'')+'"></span>').join('');
+    slide.hidden = Boolean(view); frame.hidden = !view; notify('');
+    if (page<3) slide.innerHTML = onboarding(page);
+    else if (page<=11) WorkshopMath.render(slide,page-3,session.math,()=>{save();nav()});
+    else if (page===12) slide.innerHTML = transition();
+    else if (view) {
+      if (!frame.hasAttribute('src')) frame.src='./agent/index.html';
+      else if (frameReady) { if (reloadAgent) showFrame(); else frame.contentWindow.agentWorkshop.open(view,session.mode); }
+    } else if (page===16) slide.innerHTML = reflection();
+    else slide.innerHTML = finish();
+    nav();
+    if (focus) { if (view) frame.focus({preventScroll:true}); else slide.querySelector('h2')?.focus({preventScroll:true}); window.scrollTo(0,0); }
+    visiblePage = page;
+  }
+  function go(page) {
+    if (session.submittedAt && page!==17) return;
+    session.page = page;session.stage = stages[page];session.furthest = Math.max(page,session.furthest);
+    render();save(page===17);
+  }
+  function next() {
+    const page = session.page;
+    if (page===0 && session.names.some(n=>!n.trim())) {notify('Vul voor elke leerling een naam in.');slide.querySelector('[data-name="'+session.names.findIndex(n=>!n.trim())+'"]').focus();return}
+    if (page===1 && session.informatics.some(v=>typeof v!=='boolean')) return notify('Kies bij elke naam Ja of Nee.');
+    if (page===2 && session.python===null) return notify('Kies met jullie groep Ja of Nee.');
+    if (page>=3 && page<=11 && !WorkshopMath.next(page-3,session.math)) {nav();return}
+    if (page===14 && !frame.contentWindow.agentWorkshop?.canPlay()) return notify('Train jullie agent eerst met deze spelinstellingen. Daarna kunnen jullie tegen hem spelen.');
+    if (page===16) {
+      const missing = questions.findIndex((_,i)=>!session.reflection.answers[i]?.trim());
+      if (missing!==-1) {notify('Vul de reflectievraag nog in voordat jullie inleveren.');$('reflect-'+missing).focus();return}
+      $('submit-dialog').showModal();return;
+    }
+    go(page+1);
+  }
+  slide.addEventListener('input',event=>{
+    if (session.submittedAt) return;
+    const el=event.target;
+    if (el.dataset.name!==undefined) session.names[Number(el.dataset.name)] = el.value;
+    else if (el.dataset.reflect!==undefined) session.reflection.answers[el.dataset.reflect] = el.value;
+    else return;
+    notify('');save();
+  });
+  slide.addEventListener('change',event=>{
+    if(event.target.dataset.compare===undefined) return;
+    session.reflection.selected[Number(event.target.dataset.compare)] = event.target.value;
+    $('compare').innerHTML=comparison();save();
+  });
+  slide.addEventListener('click',event=>{
+    const b=event.target.closest('button');if(!b)return;
+    if (b.hasAttribute('data-download')) {store.download(session);exported=true;return}
+    if (b.hasAttribute('data-new')) {
+      if ((!store.proxy || store.dirty) && !exported) return notify('Download eerst jullie antwoorden voor de docent.');
+      store.clear();location.reload();return;
+    }
+    if (session.submittedAt) return;
+    if (b.hasAttribute('data-design')) {go(13);return}
+    if (b.dataset.size) {
+      const count=Number(b.dataset.size);
+      session.names=Array.from({length:count},(_,i)=>session.names[i] || '');
+      session.informatics=Array.from({length:count},(_,i)=>session.informatics[i] ?? null);
+    } else if (b.dataset.choice!==undefined) {
+      const value=b.dataset.value==='true';
+      if (b.dataset.choice==='python') {session.python=value;session.mode=value?'code':'blocks'}
+      else session.informatics[Number(b.dataset.choice)] = value;
+    } else return;
+    const {choice,size,value}=b.dataset;
+    render(false);save();
+    slide.querySelector(size?'[data-size="'+size+'"]':'[data-choice="'+choice+'"][data-value="'+value+'"]')?.focus();
+  });
+  window.addEventListener('agentchange',({detail})=>{
+    if (!session || session.submittedAt || !detail?.snapshot) return;
+    session.agent=detail.snapshot;session.mode=detail.snapshot.design.mode;
+    if (detail.run && !session.runs.some(r=>r.id===detail.run.id))session.runs.push(detail.run);
+    if (detail.game && !session.games.some(g=>g.id===detail.game.id))session.games.push(detail.game);
+    save();
+  });
+  function status(state,label,detail) {
+    $('save-status').textContent=label;$('storage-info').dataset.state=state;saveDetail=detail;
+    $('storage-detail').textContent=detail;$('retry').hidden=!store.proxy || state==='saved';
+    $('retry').textContent=store.conflict?'Laad de opgeslagen versie':'Nu synchroniseren';
+    if (session?.submittedAt && visiblePage===17) slide.innerHTML=finish();
+  }
+  $('next').onclick=next;
+  $('back').onclick=()=>{if (session.page>0) go(session.page-1);else {document.body.classList.remove('learning');$('lesson').hidden=true;document.dispatchEvent(new Event('workshop-screen'));$('start').focus()}};
+  $('storage-info').onclick=()=>{$('storage-detail').textContent=saveDetail;$('storage-dialog').showModal()};
+  $('export').onclick=()=>{store.download(session);exported=true};
+  $('retry').onclick=()=>store.retry();
+  document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+  $('confirm-submit').onclick=()=>{$('submit-dialog').close();session.submittedAt=stamp();go(17)};
+  async function start() {
+    $('start').disabled=true;
+    try {
+      session=await store.start(create,status,remote=>{session=remote;render(false,true)});
+      render();
+    } catch {
+      $('start').textContent='Opnieuw openen';$('start').title='Open de workshop via HTTPS of localhost.';
+    } finally {$('start').disabled=false}
+  }
+  $('start').onclick=()=>session?render():start();
+  if (store.hasExisting()) start();
+})();
