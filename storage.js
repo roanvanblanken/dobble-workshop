@@ -43,7 +43,7 @@ window.WorkshopStorage = (() => {
     show('syncing', 'Bezig met opslaan', 'Jullie werk wordt naar de schoolopslag verstuurd.');
     try {
       const response = await fetch(proxy + '/sessions/' + entry.session.id, {
-        method:'PUT', headers:authHeaders(), signal:AbortSignal.timeout(20000),
+        method:'PUT', headers:authHeaders(), redirect:'error', credentials:'omit', signal:AbortSignal.timeout(20000),
         body:JSON.stringify({session:entry.session, revision:entry.revision, changeId})
       });
       if (response.status === 409) { conflict = true; describe(); return; }
@@ -67,7 +67,7 @@ window.WorkshopStorage = (() => {
   async function retry() {
     if (!conflict) return sync();
     try {
-      const response = await fetch(proxy + '/sessions/' + entry.session.id, {headers:authHeaders(),signal:AbortSignal.timeout(15000)});
+      const response = await fetch(proxy + '/sessions/' + entry.session.id, {headers:authHeaders(),redirect:'error',credentials:'omit',signal:AbortSignal.timeout(15000)});
       if (!response.ok) throw new Error();
       const remote = await response.json();
       entry.revision = remote.revision;

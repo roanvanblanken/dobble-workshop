@@ -293,6 +293,7 @@
       order: shuffled([0, 1, 2, 3]),
       sort: {},
       selected: null,
+      hintTexts: hints.map(group => [...group]),
       hints: [0, 0, 0, 0],
       attempts: [0, 0, 0, 0],
       passed: [false, false, false, false],
