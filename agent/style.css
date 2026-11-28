@@ -188,7 +188,7 @@ body{overflow-anchor:none}
   .match-status{min-height:44px;padding:8px 10px}
   .gameboard{margin:8px 0;padding:10px}
   .game-bottom .match-stats>div{padding:7px}
-  body[data-page="play"] main{padding-top:12px;padding-bottom:12px}
+  body[data-page="play"] main{padding-top:12px;padding-bottom:8px}
 }
 #nextRound{min-width:130px}
 #nextRound[hidden]{display:inline-flex!important;visibility:hidden;pointer-events:none}
