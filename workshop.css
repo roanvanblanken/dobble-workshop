@@ -58,6 +58,17 @@ dialog{max-height:calc(100dvh - 28px);overflow-y:auto;box-sizing:border-box}
 .dialog-actions button{min-height:44px;white-space:normal;justify-content:center}
 .dialog-actions .danger{color:#8c3442;background:#fff1f1;border-color:#e7c3c9}
 #exit-error{padding:10px 12px;background:#fff3e9;color:#873f20;border-radius:8px}
+#lesson .team-choice{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+#lesson .team-confirm{border:1px solid #d3e2f2;background:#f3f8fd;border-radius:12px;padding:12px 16px;margin-top:18px}
+#lesson .team-confirm h3{margin-top:0}
+#lesson .team-confirm p{margin:8px 0}
+#lesson .team-wait{max-width:720px}
+#lesson .team-members{list-style:none;padding:0;display:grid;gap:8px;margin-top:24px}
+#lesson .team-members li{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #d3e2f2;border-radius:10px;padding:12px 14px;background:#f7faff}
+#lesson .team-members span{font-size:14px;color:#566e87}
+#lesson .team-members .ready{color:#22644b;font-weight:650}
+#lesson #join-group{width:100%;min-width:0}
+@media(max-width:550px){#lesson .team-members li{align-items:flex-start;flex-direction:column;gap:4px}}
 #lesson .topbar #exit-workshop{min-height:28px;padding:4px 9px;font-size:12px;color:white;background:#ffffff10;border-color:#bddaf580;flex:none;white-space:nowrap}
 #lesson .topbar #exit-workshop:hover{background:#ffffff25;transform:none}
 #lesson .welcome{margin:clamp(4px,3vh,24px) auto}

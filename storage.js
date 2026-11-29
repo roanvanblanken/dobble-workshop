@@ -7,6 +7,7 @@ window.WorkshopStorage = (() => {
   const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
   let entry, timer, working = false, activeSync, suspended = false, conflict = false, localOK = true, lastSent = 0, status, onRemote;
   let failures = 0;
+  let urgent=false,paused=false;
 
   function persist() {
     try { localStorage.setItem(key, JSON.stringify(entry)); localOK = true; }
@@ -23,10 +24,12 @@ window.WorkshopStorage = (() => {
   }
   function schedule(delay = 1800) {
     clearTimeout(timer);
+    if(entry?.session.participant && entry.session.page===0 && !entry.session.participant.groupId)return;
     if (proxy && entry?.dirty && !conflict && !suspended) timer = setTimeout(sync, delay);
   }
   function change(session, immediate = false) {
-    if (!entry) return;
+    if (!entry || paused) return;
+    if(immediate)urgent=true;
     entry.session = session;
     entry.changeId = crypto.randomUUID();
     entry.dirty = true;
@@ -42,6 +45,7 @@ window.WorkshopStorage = (() => {
   }
   async function sendChanges() {
     working = true;
+    urgent=false;
     const changeId = entry.changeId;
     lastSent = Date.now();
     show('syncing', 'Bezig met opslaan', 'Jullie werk wordt naar de schoolopslag verstuurd.');
@@ -59,7 +63,7 @@ window.WorkshopStorage = (() => {
       failures = 0;
       persist();
       describe();
-      schedule(entry.session.submittedAt ? 0 : 45000);
+      schedule(entry.session.submittedAt || urgent ? 0 : 45000);
     } catch (err) {
       failures++;
       const detail = err.message === '422' ? 'De proxy kon dit bestand niet accepteren. Download het voor de docent.' :
@@ -67,6 +71,30 @@ window.WorkshopStorage = (() => {
       show('error', 'Wacht op synchronisatie', detail);
       schedule(Math.min(180000, 15000 * failures));
     } finally { working = false; activeSync = undefined; }
+  }
+  async function flush(){
+    if(!proxy)throw Error('Groepjes verbinden vraagt om de online workshop.');
+    clearTimeout(timer);
+    await activeSync;
+    for(let attempt=0;entry?.dirty && !conflict && attempt<3;attempt++)await sync();
+    if(entry?.dirty || conflict)throw Error('Je werk is nog niet ontvangen. Probeer opnieuw zodra de verbinding terug is.');
+  }
+  function adopt(remote){
+    entry.session=remote.session;entry.revision=remote.revision;entry.dirty=false;conflict=false;
+    persist();describe();onRemote(entry.session);
+  }
+  async function load(){
+    const response=await fetch(proxy+'/sessions/'+entry.session.id,{headers:authHeaders(),credentials:'omit',redirect:'error',signal:AbortSignal.timeout(90000)});
+    if(!response.ok)throw Error('De opgeslagen workshop kon niet worden opgehaald. Probeer het opnieuw.');
+    adopt(await response.json());
+  }
+  async function groupRequest(path,method='GET',body){
+    if(method!=='GET' || !entry.revision)await flush();
+    const response=await fetch(proxy+path,{method,headers:authHeaders(),credentials:'omit',redirect:'error',signal:AbortSignal.timeout(90000),
+      ...(body?{body:JSON.stringify({...body,revision:entry.revision})}:{})});
+    const result=await response.json();
+    if(!response.ok)throw Error(result.error||'De groepsactie is niet gelukt. Probeer het opnieuw.');
+    return result;
   }
   async function discard() {
     suspended=true;
@@ -82,9 +110,10 @@ window.WorkshopStorage = (() => {
           method:'DELETE',headers:authHeaders(),redirect:'error',credentials:'omit',signal:AbortSignal.timeout(90000),
           body:JSON.stringify({confirm:entry.session.id,revision:entry.revision})
         });
-        if(!response.ok)throw Error(response.status===409?
-          'Deze poging is in een ander tabblad gewijzigd of ingeleverd. Sluit het andere tabblad en laad de opgeslagen versie via Jullie voortgang.':
-          'Wissen is niet gelukt. Controleer de verbinding en probeer het opnieuw. Jullie werk is nog bewaard.');
+        if(!response.ok){
+          const result=await response.json().catch(()=>({}));
+          throw Error(result.error || 'Wissen is niet gelukt. Controleer de verbinding en probeer het opnieuw. Jullie werk is nog bewaard.');
+        }
       }
       clearTimeout(timer);
       localStorage.removeItem(key);
@@ -134,7 +163,7 @@ window.WorkshopStorage = (() => {
     const link = Object.assign(document.createElement('a'),{href:objectURL,download:'dobble-' + session.workshopId + '-' + session.id.slice(0,8) + '.json'});
     link.click(); setTimeout(() => URL.revokeObjectURL(objectURL),2000);
   }
-  return {start,change,retry,discard,download,proxy,round,get conflict(){return conflict},get dirty(){return entry?.dirty},
+  return {start,change,retry,discard,download,proxy,round,flush,load,adopt,groupRequest,pause(value){paused=value},get conflict(){return conflict},get dirty(){return entry?.dirty},
     hasExisting(){try{return Boolean(localStorage.getItem(key))}catch{return false}},
     clear(){clearTimeout(timer);localStorage.removeItem(key)}};
 })();

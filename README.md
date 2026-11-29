@@ -8,6 +8,12 @@ Start vanuit deze map `python -m http.server 8000`. Open `http://localhost:8000`
 
 ## Een les geven
 
+Iedere leerling begint op een eigen apparaat met de eigen naam, informatica-achtergrond en Python-ervaring. Eén leerling maakt een groepje van twee tot vier leerlingen en vult ook de groepsnamen in. De anderen kiezen dat groepje uit een dropdown en melden zich met hun ingevulde naam aan. De eerste drie opdrachten worden apart bewaard. Een melding legt uit dat dit zelfstandige werk is.
+
+Na Mini-Dobble meldt iedere leerling zich klaar. Wie eerder klaar is, ziet wie nog bezig is en helpt de groepsgenoten. Pas als alle vooraf ingevulde groepsleden klaar zijn, opent Generaliseren op het scherm van de maker. De andere schermen verwijzen naar die leerling. Het gezamenlijke werk gebruikt code als minstens één groepslid Python kan. Alle individuele antwoorden blijven behouden. Een gekoppeld groepje met meerdere aangemelde leerlingen kan niet door één leerling worden gewist. Bewaren en afsluiten blijft beschikbaar. Bestaande sessies van vóór deze groepsfunctie behouden hun eerdere route.
+
+Controleer antwoord verstuurt de antwoorden direct, ook wanneer de gewone autosave nog wacht. Het docentdashboard ontvangt een wijzigingssignaal zodra de opslag heeft bevestigd. Bij verbindingsproblemen blijven antwoorden lokaal bewaard.
+
 De richttijd is 25 minuten. Kaarten ordenen, groepsgrootte en totaal aantal kaarten krijgen elk 4 minuten, agentonderzoek 10 minuten en reflectie 3 minuten. Elk onderdeel heeft een eigen afteller. Bij het einde verschijnt één melding om af te ronden. Verder werken blijft mogelijk. De tijd pauzeert op het startscherm, bij een verborgen tabblad en tijdens een dialoog. Terugbladeren en herladen bewaren de gebruikte tijd. Bij de wiskunde denkt iedere leerling eerst zelf na over drie symbolen. Vanaf de generalisatie overlegt het groepje samen.
 
 Afsluiten biedt Bewaren en afsluiten of Wissen en afsluiten. Bewaren hervat dezelfde poging. Wissen verwijdert een nog niet ingeleverde poging ook uit de schoolopslag en keert terug naar een leeg startscherm. Als wissen niet lukt, blijft het werk beschikbaar om opnieuw te proberen. Ingeleverd werk blijft altijd bij de docent.

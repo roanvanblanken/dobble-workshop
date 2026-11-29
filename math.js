@@ -741,15 +741,15 @@
     const guided =
       '<section class="guided-proof"><h3>Maak je redenering af</h3><p>Op iedere kaart staan ' +
       blank("groupSymbols") +
-      " verschillende symbolen. De buitenstaander deelt " +
+      " symbool/symbolen. De buitenstaander deelt " +
       blank("outsideStart") +
-      " symbool met de startkaart. Elke kaart in de groep moet " +
+      " symbool/symbolen met de startkaart. Elke kaart in de groep moet " +
       blank("groupOverlap") +
-      " symbool met de buitenstaander delen.</p><p>Er blijven " +
+      " symbool/symbolen met de buitenstaander delen.</p><p>Er blijven " +
       blank("availableSymbols") +
-      " symbolen van de buitenstaander over. Omdat elk groepslid een ander symbool nodig heeft, passen er maximaal " +
+      " symbool/symbolen van de buitenstaander over. Omdat elk groepslid een ander symbool nodig heeft, passen er maximaal " +
       blank("limit") +
-      " kaarten in de groep.</p></section>";
+      " kaart/kaarten in de groep.</p></section>";
     return (
       title(
         "Kan kaart A ook bestaan?",
@@ -1096,7 +1096,7 @@
       checks: { ...result },
       completed: !error,
     });
-    notify();
+    notify({checked:true});
     host
       .querySelectorAll("[aria-invalid]")
       .forEach((el) => el.removeAttribute("aria-invalid"));
@@ -1299,7 +1299,7 @@
       host.querySelector("[data-trial-feedback]").textContent = correct
         ? "Deze vergelijking klopt. Bekijk de gemarkeerde kaarten."
         : "Vergelijk je gekozen kaarten nog eens en tel hun gedeelde symbolen. Controleer ook de spelvoorwaarden.";
-      notify();
+      notify({checked:true});
       return;
     } else if (action === "resetTrial") {
       s.trial = null;
@@ -1401,7 +1401,7 @@
           : "Kies het aantal mogelijke groepen. Kijk naar de symbolen van de startkaart.",
         state.checks.startGroups,
       );
-      notify();
+      notify({checked:true});
       return false;
     }
     if (index === 4 && !state.demoSeen) {
