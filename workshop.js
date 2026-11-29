@@ -15,20 +15,61 @@
   const agentViews = {13:'design',14:'train',15:'play'};
   const exitKey='dobble-workshop-exit.'+location.pathname+'.'+store.round;
   const coreReflection=[0,3,6];
-  let session, frameReady = false, visiblePage = -1, saveDetail = '', exported = false;
+  const timedParts=[
+    {key:'ordering',from:3,to:5,name:'Kaarten ordenen',minutes:4},
+    {key:'groups',from:6,to:8,name:'Grootte van een groep',minutes:4},
+    {key:'total',from:9,to:11,name:'Totaal aantal kaarten',minutes:4},
+    {key:'agent',from:12,to:15,name:'Agentonderzoek',minutes:10},
+    {key:'reflection',from:16,to:16,name:'Reflectie',minutes:3}
+  ];
+  let session, frameReady = false, visiblePage = -1, saveDetail = '', exported = false, discarding = false;
+  let clockTick=performance.now(), clockPart=null, clockRunning=false, lastClockSave=0;
   const frame = $('agent'), slide = $('slide');
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const percent = value => Number.isFinite(value) ? (value*100).toLocaleString('nl-NL',{maximumFractionDigits:1}) + '%' : '—';
   const stamp = () => new Date().toISOString();
-  function updateClock(){
-    if(!session)return;
-    const remaining=Math.max(0,1500-Math.floor((Date.now()-Date.parse(session.startedAt))/1000));
-    $('workshop-clock').textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');
+  function updateClock(prompt=true){
+    const now=performance.now();
+    let changed=false;
+    if(session && clockPart && clockRunning && !session.submittedAt){
+      const state=session.timing[clockPart.key];
+      state.elapsed=Math.min(604800000,state.elapsed+Math.max(0,now-clockTick));
+      changed=true;
+    }
+    clockTick=now;
+    clockPart=session && timedParts.find(part=>session.page>=part.from && session.page<=part.to);
+    clockRunning=Boolean(clockPart && !$('lesson').hidden && !document.hidden && !document.querySelector('dialog[open]') && !discarding);
+    const display=$('workshop-clock');
+    display.hidden=!clockPart;
+    if(!clockPart)return changed;
+    session.timing ||= {};
+    const state=session.timing[clockPart.key] ||= {elapsed:0,notified:false};
+    const remaining=Math.max(0,Math.ceil((clockPart.minutes*60000-state.elapsed)/1000));
+    display.textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');
+    display.title=clockPart.name+' · '+clockPart.minutes+' minuten richttijd. Je kunt verder werken.';
+    display.setAttribute('aria-label',clockPart.name+', resterende richttijd '+display.textContent);
+    display.dataset.expired=remaining===0;
+    const touring=frameReady && frame.contentDocument?.querySelector('#tourLayer[open]');
+    if(prompt && clockRunning && !remaining && !state.notified && !touring){
+      state.notified=true;
+      $('time-description').textContent='De richttijd voor '+clockPart.name.toLocaleLowerCase('nl-NL')+' is voorbij. Rond jullie laatste antwoord af en ga daarna verder. Je mag nog doorwerken.';
+      if(frameReady)frame.contentWindow.agentWorkshop?.open('inactive');
+      $('time-dialog').showModal();
+      clockRunning=false;
+      save();
+    }else if(changed && now-lastClockSave>=15000){
+      lastClockSave=now;
+      save();
+    }
+    return changed;
   }
-  setInterval(updateClock,1000);
+  setInterval(()=>updateClock(),1000);
+  function checkpointClock(){if(updateClock(false) && !session.submittedAt && !discarding)save()}
+  document.addEventListener('visibilitychange',checkpointClock);
+  addEventListener('pagehide',checkpointClock);
   function create(id, workshopId) {
     return {id,workshopId,version:'1.0',names:['','',''],informatics:[null,null,null],python:null,mode:'blocks',
-      startedAt:stamp(),updatedAt:stamp(),page:0,furthest:0,progress:0,stage:stages[0],math:WorkshopMath.create(),
+      startedAt:stamp(),updatedAt:stamp(),page:0,furthest:0,progress:0,stage:stages[0],timing:{},math:WorkshopMath.create(),
       agent:null,runs:[],games:[],reflection:{questions,answers:{},selected:[]},submittedAt:null,isTest:new URLSearchParams(location.search).get('test') === '1'};
   }
   function save(immediate = false) {
@@ -144,6 +185,7 @@
   }
   function go(page) {
     if (session.submittedAt && page!==17) return;
+    updateClock(false);
     session.page = page;session.stage = stages[page];session.furthest = Math.max(page,session.furthest);
     render();save(page===17);
   }
@@ -197,7 +239,7 @@
     slide.querySelector(size?'[data-size="'+size+'"]':'[data-choice="'+choice+'"][data-value="'+value+'"]')?.focus();
   });
   window.addEventListener('agentchange',({detail})=>{
-    if (!session || session.submittedAt || !detail?.snapshot) return;
+    if (!session || session.submittedAt || discarding || !detail?.snapshot) return;
     session.agent=detail.snapshot;session.mode=session.python ? 'code' : 'blocks';
     if (detail.run && !session.runs.some(r=>r.id===detail.run.id))session.runs.push(detail.run);
     if (detail.game && !session.games.some(g=>g.id===detail.game.id))session.games.push(detail.game);
@@ -211,16 +253,61 @@
   }
   $('next').onclick=next;
   $('exit-workshop').onclick=()=>{
+    updateClock(false);
     if(frameReady) frame.contentWindow.agentWorkshop?.open('inactive');
-    if(!session.submittedAt) save(true);
+    $('exit-description').textContent=session.submittedAt?
+      (store.proxy && !store.dirty?'Jullie inzending blijft bij de docent. Bewaar deze afronding of begin straks met een nieuw groepje.':
+        'Jullie inlevering is nog niet bevestigd. Bewaar jullie werk of download de antwoorden via Jullie voortgang.'):
+      'Bewaar jullie werk om later verder te gaan, of wis deze poging voor een nieuwe start.';
+    $('exit-discard').textContent=session.submittedAt?'Nieuw groepje na afsluiten':'Wissen en afsluiten';
+    $('exit-error').hidden=true;
+    $('exit-dialog').returnValue='';
+    $('exit-dialog').showModal();
+    updateClock(false);
+  };
+  function leaveWorkshop(){
     try{sessionStorage.setItem(exitKey,'1')}catch{}
     document.body.classList.remove('learning');
     $('lesson').hidden=true;
     $('start').textContent='Verdergaan';
+    updateClock(false);
     document.dispatchEvent(new Event('workshop-screen'));
     $('start').focus({preventScroll:true});
+  }
+  $('exit-save').onclick=()=>{
+    updateClock(false);
+    if(!session.submittedAt)save(true);
+    $('exit-dialog').close('saved');
+    leaveWorkshop();
   };
-  $('back').onclick=()=>{if (session.page>0) go(session.page-1);else {document.body.classList.remove('learning');$('lesson').hidden=true;document.dispatchEvent(new Event('workshop-screen'));$('start').focus()}};
+  $('exit-discard').onclick=async()=>{
+    discarding=true;
+    const buttons=[...$('exit-dialog').querySelectorAll('button')];
+    buttons.forEach(button=>button.disabled=true);
+    const label=$('exit-discard').textContent;
+    $('exit-discard').textContent='Bezig met afsluiten…';
+    $('exit-error').hidden=true;
+    try{
+      await store.discard();
+      // Reload also clears the embedded editor, training worker and all in-memory answers.
+      try{sessionStorage.removeItem(exitKey)}catch{}
+      session=undefined;
+      location.reload();
+    }catch(error){
+      discarding=false;
+      $('exit-error').textContent=error.message;
+      $('exit-error').hidden=false;
+      $('exit-discard').textContent=label;
+      buttons.forEach(button=>button.disabled=false);
+    }
+  };
+  $('exit-dialog').addEventListener('cancel',event=>{if(discarding)event.preventDefault()});
+  for(const id of ['exit-dialog','time-dialog'])$(id).addEventListener('close',()=>{
+    if(discarding || $('lesson').hidden || (id==='exit-dialog' && $('exit-dialog').returnValue==='saved'))return;
+    if(frameReady && agentViews[session.page])frame.contentWindow.agentWorkshop?.open(agentViews[session.page],session.mode);
+    updateClock(false);
+  });
+  $('back').onclick=()=>{if (session.page>0) go(session.page-1);else {leaveWorkshop();if(!session.submittedAt)save(true)}};
   $('storage-info').onclick=()=>{$('storage-detail').textContent=saveDetail;$('storage-dialog').showModal()};
   $('export').onclick=()=>{store.download(session);exported=true};
   $('retry').onclick=()=>store.retry();
@@ -229,7 +316,7 @@
   async function start() {
     $('start').disabled=true;
     try {
-      session=await store.start(create,status,remote=>{session=remote;if(!$('lesson').hidden)render(false,true)});
+      session=await store.start(create,status,remote=>{clockRunning=false;session=remote;if(!$('lesson').hidden)render(false,true)});
       render();
     } catch {
       $('start').textContent='Opnieuw openen';$('start').title='Open de workshop via HTTPS of localhost.';

@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#102e51">
   <meta name="referrer" content="no-referrer">
   <title>De wiskunde, patronen en AI achter Dobble</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="stylesheet" href="./reference.css">
   <link rel="stylesheet" href="./workshop.css">
   <link rel="stylesheet" href="./math.css">
@@ -24,7 +25,7 @@
     </main>
   </section>
   <section id="lesson" hidden aria-label="Dobble Workshop">
-    <header class="topbar"><strong id="section-name">Dobble · Workshop</strong><div class="progress" id="progress" aria-hidden="true"></div><span id="work-mode"></span><span id="workshop-clock" title="Richttijd voor 25 minuten. Je kunt altijd verder werken." aria-label="Resterende richttijd"></span><span id="counter"></span><button id="exit-workshop" type="button" aria-label="Workshop verlaten">Afsluiten <span aria-hidden="true">×</span></button></header>
+    <header class="topbar"><strong id="section-name">Dobble · Workshop</strong><div class="progress" id="progress" aria-hidden="true"></div><span id="work-mode"></span><span id="workshop-clock" role="timer" aria-live="off" hidden></span><span id="counter"></span><button id="exit-workshop" type="button" aria-label="Workshop verlaten" aria-haspopup="dialog">Afsluiten <span aria-hidden="true">×</span></button></header>
     <div class="panel">
       <div id="slide" class="slide"></div>
       <iframe id="agent" hidden title="Werkruimte voor jullie Dobble-agent"></iframe>
@@ -45,6 +46,21 @@
     <h2 id="submit-title">Zijn jullie klaar om in te leveren?</h2>
     <p>Controleer jullie antwoorden en experimenten. Na het inleveren wordt dit werk afgesloten.</p>
     <div class="dialog-actions"><button type="button" data-close>Nog even terug</button><button id="confirm-submit" type="button" class="primary">Definitief inleveren</button></div>
+  </dialog>
+  <dialog id="exit-dialog" aria-labelledby="exit-title" aria-describedby="exit-description">
+    <h2 id="exit-title">Voortgang bewaren?</h2>
+    <p id="exit-description">Bewaar jullie werk om later verder te gaan, of wis deze poging voor een nieuwe start.</p>
+    <p id="exit-error" role="alert" hidden></p>
+    <div class="dialog-actions exit-options">
+      <button id="exit-save" type="button" class="primary">Bewaren en afsluiten</button>
+      <button id="exit-discard" type="button" class="danger">Wissen en afsluiten</button>
+      <button type="button" data-close>Terug naar de workshop</button>
+    </div>
+  </dialog>
+  <dialog id="time-dialog" aria-labelledby="time-title" aria-describedby="time-description">
+    <h2 id="time-title">Probeer dit onderdeel af te ronden</h2>
+    <p id="time-description"></p>
+    <div class="dialog-actions"><button type="button" class="primary" data-close>Verder werken</button></div>
   </dialog>
 </body>
 </html>

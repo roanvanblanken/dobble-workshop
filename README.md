@@ -8,7 +8,9 @@ Start vanuit deze map `python -m http.server 8000`. Open `http://localhost:8000`
 
 ## Een les geven
 
-De richttijd is 25 minuten, verdeeld over 12 minuten wiskunde, 10 minuten agentonderzoek en 3 minuten reflectie. Bij de wiskunde denkt iedere leerling eerst zelf na over drie symbolen. Vanaf de generalisatie overlegt het groepje samen. Bovenaan staat een rustige richttijd. Leerlingen kunnen na die tijd verder werken.
+De richttijd is 25 minuten. Kaarten ordenen, groepsgrootte en totaal aantal kaarten krijgen elk 4 minuten, agentonderzoek 10 minuten en reflectie 3 minuten. Elk onderdeel heeft een eigen afteller. Bij het einde verschijnt één melding om af te ronden. Verder werken blijft mogelijk. De tijd pauzeert op het startscherm, bij een verborgen tabblad en tijdens een dialoog. Terugbladeren en herladen bewaren de gebruikte tijd. Bij de wiskunde denkt iedere leerling eerst zelf na over drie symbolen. Vanaf de generalisatie overlegt het groepje samen.
+
+Afsluiten biedt Bewaren en afsluiten of Wissen en afsluiten. Bewaren hervat dezelfde poging. Wissen verwijdert een nog niet ingeleverde poging ook uit de schoolopslag en keert terug naar een leeg startscherm. Als wissen niet lukt, blijft het werk beschikbaar om opnieuw te proberen. Ingeleverd werk blijft altijd bij de docent.
 
 De afsluiting bevat drie kernvragen en vier optionele verdiepingsvragen. Het algemene bewijs bestaat uit drie blijvend zichtbare deelvragen. Nieuwe sessies rekenen met S = 8. Bestaande antwoorden en hun oorspronkelijke rekenvoorbeeld blijven beschikbaar.
 

@@ -1108,7 +1108,7 @@
     message(
       error ||
         (written.length
-          ? "De controleerbare antwoorden kloppen. Je docent leest jullie bewijs. Je hebt een bovengrens gevonden. Of die grens haalbaar is, hangt af van de kaarten die je kunt maken."
+          ? "De controleerbare antwoorden kloppen."
           : "Jullie berekening klopt. Je kunt verder."),
       !error,
     );

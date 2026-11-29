@@ -5,7 +5,7 @@ window.WorkshopStorage = (() => {
   const key = 'dobble-workshop.v1.' + location.pathname.replace(/index\.html$/, '') + '.' + round;
   const proxy = (globalThis.DOBBLE_PROXY || '').replace(/\/$/, '');
   const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-  let entry, timer, working = false, conflict = false, localOK = true, lastSent = 0, status, onRemote;
+  let entry, timer, working = false, activeSync, suspended = false, conflict = false, localOK = true, lastSent = 0, status, onRemote;
   let failures = 0;
 
   function persist() {
@@ -23,7 +23,7 @@ window.WorkshopStorage = (() => {
   }
   function schedule(delay = 1800) {
     clearTimeout(timer);
-    if (proxy && entry?.dirty && !conflict) timer = setTimeout(sync, delay);
+    if (proxy && entry?.dirty && !conflict && !suspended) timer = setTimeout(sync, delay);
   }
   function change(session, immediate = false) {
     if (!entry) return;
@@ -35,8 +35,12 @@ window.WorkshopStorage = (() => {
     schedule(immediate ? 0 : Math.max(1800, lastSent + 45000 - Date.now()));
   }
   function authHeaders() { return {Authorization:'Bearer ' + entry.token, 'Content-Type':'application/json'}; }
-  async function sync() {
-    if (!proxy || !entry?.dirty || working || conflict) return;
+  function sync() {
+    if (!proxy || !entry?.dirty || working || conflict || suspended) return activeSync;
+    activeSync=sendChanges();
+    return activeSync;
+  }
+  async function sendChanges() {
     working = true;
     const changeId = entry.changeId;
     lastSent = Date.now();
@@ -62,7 +66,35 @@ window.WorkshopStorage = (() => {
         'De schoolopslag heeft nog geen ontvangst bevestigd. Jullie kunnen verder werken. We proberen het opnieuw.';
       show('error', 'Wacht op synchronisatie', detail);
       schedule(Math.min(180000, 15000 * failures));
-    } finally { working = false; }
+    } finally { working = false; activeSync = undefined; }
+  }
+  async function discard() {
+    suspended=true;
+    clearTimeout(timer);
+    try {
+      // A delayed autosave must settle before deleting this revision.
+      await activeSync;
+      if(entry?.session.submittedAt && (!proxy || entry.dirty)){
+        throw Error('Bewaar deze afronding totdat de inzending is ontvangen, of download jullie antwoorden via Jullie voortgang.');
+      }
+      if(proxy && entry && !entry.session.submittedAt){
+        const response=await fetch(proxy+'/sessions/'+entry.session.id,{
+          method:'DELETE',headers:authHeaders(),redirect:'error',credentials:'omit',signal:AbortSignal.timeout(90000),
+          body:JSON.stringify({confirm:entry.session.id,revision:entry.revision})
+        });
+        if(!response.ok)throw Error(response.status===409?
+          'Deze poging is in een ander tabblad gewijzigd of ingeleverd. Sluit het andere tabblad en laad de opgeslagen versie via Jullie voortgang.':
+          'Wissen is niet gelukt. Controleer de verbinding en probeer het opnieuw. Jullie werk is nog bewaard.');
+      }
+      clearTimeout(timer);
+      localStorage.removeItem(key);
+      entry=undefined;
+    } catch(error) {
+      suspended=false;
+      schedule();
+      throw Error(error instanceof TypeError || error.name==='TimeoutError'?
+        'Geen verbinding met de opslag. Probeer het opnieuw of kies Bewaren en afsluiten.':error.message);
+    }
   }
   async function retry() {
     if (!conflict) return sync();
@@ -90,9 +122,10 @@ window.WorkshopStorage = (() => {
   }
   addEventListener('online', () => schedule(100));
   addEventListener('storage', event => {
-    if (event.key !== key || !event.newValue || !entry) return;
+    if (event.key !== key || !entry) return;
+    if (!event.newValue) {clearTimeout(timer);entry=undefined;location.reload();return}
     const other = JSON.parse(event.newValue);
-    if (other.session?.id !== entry.session.id) { location.reload(); return; }
+    if (other.session?.id !== entry.session.id) { clearTimeout(timer);entry=undefined;location.reload();return; }
     clearTimeout(timer);
     entry = other; describe(); onRemote(entry.session); schedule();
   });
@@ -101,7 +134,7 @@ window.WorkshopStorage = (() => {
     const link = Object.assign(document.createElement('a'),{href:objectURL,download:'dobble-' + session.workshopId + '-' + session.id.slice(0,8) + '.json'});
     link.click(); setTimeout(() => URL.revokeObjectURL(objectURL),2000);
   }
-  return {start,change,retry,download,proxy,round,get conflict(){return conflict},get dirty(){return entry?.dirty},
+  return {start,change,retry,discard,download,proxy,round,get conflict(){return conflict},get dirty(){return entry?.dirty},
     hasExisting(){try{return Boolean(localStorage.getItem(key))}catch{return false}},
     clear(){clearTimeout(timer);localStorage.removeItem(key)}};
 })();
