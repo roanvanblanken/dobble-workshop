@@ -23,9 +23,9 @@ window.WorkshopResearch = (() => {
       ? v.toLocaleString("nl-NL", { maximumFractionDigits: 2 })
       : "Onbekend";
   const reflections = [
-    "Welke beloningsvoorwaarden hadden effect? Onderbouw met jullie vergelijkingen.",
-    "Wat veranderde door de hoogte van een beloning? Gebruik de gemeten resultaten.",
-    "Wat veranderde bij meer symbolen per kaart? Vergelijk ook het aandeel bekeken symbolen.",
+    "Welke beloningsregels werkten goed voor jullie agent? Onderbouw met jullie eigen ontwerpen en metingen.",
+    "Hoe hebben jullie zelf een beloningsfunctie ontworpen, getraind en getest? Vergelijk ook met de willekeurige bot.",
+    "Welke zoekstrategie koos jullie agent het vaakst? Hoe verklaren jullie dat vanuit de beloningen en jullie vergelijking op dezelfde kaarten?",
     "Wat heeft de agent geleerd en wat hebben de ontwerpers vooraf vastgelegd?",
   ];
   const hintTexts = [
@@ -47,6 +47,7 @@ window.WorkshopResearch = (() => {
       busy = false;
     const s = () => getSession(),
       api = () => frame.contentWindow?.agentWorkshop;
+    const sidebar = document.getElementById("research-sidebar");
     function init() {
       const a = s();
       a.research ||= { version: 2, drafts: {}, trainingAttempts: [] };
@@ -72,7 +73,7 @@ window.WorkshopResearch = (() => {
       return s().mode || (s().python ? "code" : "blocks");
     }
     function intro() {
-      return '<h2 tabindex="-1">Hoe leert een Dobble-agent?</h2><p>Je verandert zijn beloningen en onderzoekt het effect op zijn zoekgedrag.</p><ol class="learning-cycle"><li><img src="./cards.svg" alt="">De agent krijgt twee kaarten.</li><li>Hij kiest uit zes vaste zoekstrategieën.</li><li>Hij zoekt naar het gedeelde symbool.</li><li>Jouw regels geven punten voor wat er gebeurt.</li><li>Zijn voorkeur voor een strategie wordt bijgewerkt.</li></ol><p>Toepasselijke beloningen tellen bij elkaar op: +3 voor winnen en +2 voor snel vinden geven samen +5. Negatieve punten ontmoedigen gedrag. Meer voorwaarden of meer punten garanderen geen betere prestaties.</p><p>Hij bedenkt geen nieuwe strategie en herkent geen afbeeldingen zoals een mens. Elke training begint met lege voorkeuren. De evaluatie gebruikt aparte testpotjes.</p><details><summary>Wat bedoelen we met een zoekstrategie?</summary><p>Bijvoorbeeld grote afbeeldingen eerst of van links naar rechts. Alle zes strategieën blijven beschikbaar onder ‘Meer weten’ in de werkruimte.</p></details>';
+      return '<h2 tabindex="-1">Hoe leert een Dobble-agent?</h2><p>Je ontwerpt beloningen en onderzoekt het effect op zijn zoekgedrag.</p><ol class="learning-cycle"><li><img src="./cards.svg" alt="">De agent krijgt twee kaarten.</li><li>Hij kiest uit zes zoekstrategieën.</li><li>Hij zoekt naar het gedeelde symbool.</li><li>Jouw regels geven punten voor wat er gebeurt.</li><li>Zijn voorkeur voor een strategie wordt bijgewerkt.</li></ol><p>Als meerdere beloningsregels gelden, tellen hun punten bij elkaar op. Je kiest welke gedragingen je positief of negatief waardeert en voorspelt het effect.</p><p>Iedere training begint opnieuw. Daarna test je de agent op aparte testpotjes en vergelijk je hem met een bot die willekeurig een zoekstrategie kiest.</p><details><summary>Wat bedoelen we met een zoekstrategie?</summary><p>Bijvoorbeeld grote afbeeldingen eerst of van links naar rechts. Je kunt de zes strategieën op hetzelfde kaartenpaar onderzoeken via het zijpaneel.</p></details>';
     }
     function hints(id) {
       return (
@@ -170,22 +171,30 @@ window.WorkshopResearch = (() => {
             ? "design"
             : draft.step || (selectedRun ? "result" : "design");
       if (chosen || f.waivers[t.id]) {
-        hideFrame();
-        slide.innerHTML =
-          '<div class="research-finished"><h2 tabindex="-1">Jouw opdracht is klaar</h2>' +
-          "<p>" +
-          h(taskTitle(t)) +
-          ": " +
-          (chosen ? "resultaat bevestigd." : "vrijgegeven door de docent.") +
-          "</p>" +
-          (pending
-            ? '<p>Je hebt nog één opdracht voor deze vergelijking.</p><button class="primary" data-research-next-task="' +
-              h(pending.id) +
-              '">Start je volgende opdracht</button>'
-            : "<p>Wacht tot de anderen hun resultaat hebben bevestigd. Daarna vergelijken jullie samen.</p>") +
-          taskHelp(t) +
-          "</div>";
-        return;
+        if (r.editConfirmed === t.id && !store.readOnly) {
+          // A confirmed run stays available as evidence while a replacement is investigated.
+        } else {
+          hideFrame();
+          slide.innerHTML =
+            '<div class="research-finished"><h2 tabindex="-1">Jouw opdracht is klaar</h2>' +
+            "<p>" +
+            h(taskTitle(t)) +
+            ": " +
+            (chosen ? "resultaat bevestigd." : "vrijgegeven door de docent.") +
+            "</p>" +
+            (pending
+              ? '<p>Je hebt nog één opdracht voor deze vergelijking.</p><button class="primary" data-research-next-task="' +
+                h(pending.id) +
+                '">Start je volgende opdracht</button>'
+              : "<p>Wacht tot de anderen hun resultaat hebben bevestigd. Daarna vergelijken jullie samen.</p>") +
+            comparison(f.experiment) +
+            (chosen && !store.readOnly
+              ? "<button data-research-revise>Eigen proef aanpassen en opnieuw trainen</button>"
+              : "") +
+            taskHelp(t) +
+            "</div>";
+          return;
+        }
       }
       slide.classList.add("research-compact");
       frame.hidden = store.readOnly || step === "result";
@@ -269,31 +278,26 @@ window.WorkshopResearch = (() => {
     function instruction(t, condition) {
       if (t.experiment === 1) {
         if (t.variant === "remove")
-          return mode() === "code"
-            ? "Verwijder ‘if quick:’ en de puntenregel eronder. Laat de regels voor win en lose staan."
-            : "Verwijder hieronder de regel ‘Match binnen 2 zoekstappen’ met +2 punten. Laat de andere twee regels staan.";
+          return "Kies zelf welke positieve basisvoorwaarde je weglaat. Voorspel wat dit doet met het zoekgedrag. Houd de andere regels gelijk.";
         if (t.variant === "add")
-          return mode() === "code"
-            ? "Voeg ‘if streak:’ toe met daaronder ingesprongen ‘punten += 2’. Laat de drie bestaande regels staan."
-            : "Voeg hieronder ‘3 rondes achter elkaar gewonnen’ toe met +2 punten. Laat de drie bestaande regels staan.";
+          return "Kies zelf één extra positieve voorwaarde en geef die +2 punten. Welke verandering verwacht je? Houd de basisregels gelijk.";
         return "Laat de drie beloningsregels hieronder staan. Klik op Controleer en naar trainen.";
       }
       if (t.experiment === 2)
         return (
           "Verander hieronder alleen de punten voor ‘" +
           (mode() === "code" ? "if " + condition + ":" : P.names[condition]) +
-          "’ naar +" +
-          num(
-            P.configuration(t, {}, condition).rules.find(
-              (x) => x.id === condition,
-            ).points,
-          ) +
-          ". Laat de andere regels staan."
+          (t.variant === "lower"
+            ? "’: kies zelf een lager positief puntenaantal."
+            : t.variant === "higher"
+              ? "’: kies zelf een hoger puntenaantal."
+              : "’: gebruik de basiswaarde.") +
+          " Voorspel het effect en laat de andere regels gelijk."
         );
       return (
         "Gebruik " +
         P.configuration(t, {}, condition).k +
-        " symbolen per kaart. Dit staat al ingesteld. Laat de beloningsregels staan en ga naar trainen."
+        " symbolen per kaart. Dit aantal is de toegewezen proefinstelling. Voorspel het effect, train en vergelijk daarna met de andere aantallen. De beloningen blijven gelijk."
       );
     }
     function hideFrame() {
@@ -411,11 +415,18 @@ window.WorkshopResearch = (() => {
         " Vergelijk jullie uitkomsten in de tabel.</p>" +
         comparison(f.experiment) +
         (team.isLeader
-          ? [
-              "Wat hebben jullie veranderd en gelijk gehouden?",
-              "Welk effect zie je in de metingen?",
-              "Hoe verklaren jullie dit? Wat kun je uit deze meting niet concluderen?",
-            ]
+          ? (f.experiment === 3
+              ? [
+                  "Welke verschillen tussen de proeven zijn vooraf ingesteld? Beoordeel of deze vergelijking eerlijk is.",
+                  "Wat gebeurt er met winkans, zoekstappen en het aandeel bekeken symbolen bij 4, 6 en 8 symbolen? Gebruik de metingen.",
+                  "Hoe verklaar je de verschillen? Wat kun je hiermee wel en niet zeggen over de invloed van het aantal symbolen?",
+                ]
+              : [
+                  "Welke beloningskeuzes hebben jullie zelf gemaakt? Wat bleef hetzelfde om eerlijk te vergelijken?",
+                  "Welke invloed hebben die keuzes op prestaties en de vaakst gekozen zoekstrategieën? Gebruik de metingen.",
+                  "Hoe verklaren jullie het effect vanuit de beloningen? Wat kun je uit deze vergelijking niet concluderen?",
+                ]
+            )
               .map(
                 (q, i) =>
                   '<label class="field">' +
@@ -447,7 +458,72 @@ window.WorkshopResearch = (() => {
         team.isLeader && !store.readOnly,
       );
     }
+    function ownDesign() {
+      const r = init(),
+        step = r.ownStep || "design",
+        runs = s().runs.filter((x) => x.taskId === "own-design"),
+        run = runs.at(-1);
+      slide.hidden = false;
+      slide.classList.add("research-compact");
+      slide.classList.toggle("research-summary", step === "result");
+      frame.hidden = store.readOnly || step === "result";
+      slide.innerHTML =
+        '<h2 tabindex="-1">Ontwerp je eigen agent</h2><p>Kies zelf welke gedragingen je beloont of bestraft en met hoeveel punten. Onderbouw je ontwerp, voorspel het zoekgedrag en test je agent tegen de willekeurige bot.</p>' +
+        (step === "design"
+          ? '<button class="primary" data-own-view="train">Controleer ontwerp en naar trainen</button>'
+          : '<button data-own-view="design">Mijn ontwerp aanpassen</button>') +
+        '<p data-research-error role="alert" hidden></p>' +
+        (step === "result" && run
+          ? WorkshopEvidence.metrics(run) +
+            WorkshopEvidence.runDetails(run) +
+            '<button class="primary" data-own-done>Bewaar eigen ontwerp en verder</button>'
+          : "") +
+        '<details class="research-help"><summary>Denkvragen bij het ontwerpen</summary><p>Welk gedrag wil je stimuleren? Kunnen twee regels elkaar versterken of tegenwerken? Welke meting zou jouw verwachting ondersteunen of tegenspreken?</p></details>';
+      if (flow().phase !== "reflection")
+        slide.insertAdjacentHTML(
+          "beforeend",
+          "<button data-study-return>Terug naar experiment</button>",
+        );
+      if (!frame.hasAttribute("src")) frame.src = "./agent/index.html";
+      if (api()) {
+        if (mounted !== "own:" + s().id) {
+          api().stop();
+          api().prepareOwnDesign(r.ownSnapshot, mode());
+          mounted = "own:" + s().id;
+        }
+        api().open(step === "design" ? "design" : "train");
+      }
+      WorkshopEvents.open("own-design", "individual", !store.readOnly);
+    }
+    function strategyStudy() {
+      hideFrame();
+      const r = init();
+      r.strategyStudy ||= { seed: 701, answer: "" };
+      if (!frame.hasAttribute("src")) frame.src = "./agent/index.html";
+      slide.innerHTML =
+        WorkshopEvidence.strategyView(api(), r.strategyStudy.seed) +
+        '<label class="field">Wat verklaart de verschillen in zoekstappen bij dit paar? Werkt jouw verklaring ook op een ander paar?<textarea data-strategy-answer rows="3" maxlength="6000">' +
+        h(r.strategyStudy.answer) +
+        "</textarea></label>" +
+        '<button data-strategy-new>Ander kaartenpaar onderzoeken</button> <button class="primary" data-strategy-done>Vergelijking bewaren en verder</button><p data-research-error role="alert" hidden></p>';
+      if (flow().phase !== "reflection")
+        slide.insertAdjacentHTML(
+          "beforeend",
+          "<button data-study-return>Terug naar experiment</button>",
+        );
+      WorkshopEvents.open("strategy-study", "individual", !store.readOnly);
+    }
     function reflection() {
+      if (!init().ownDesignDone) {
+        init().ownDesign = true;
+        ownDesign();
+        return;
+      }
+      if (!init().strategyStudy?.confirmed) {
+        init().inspectStrategies = true;
+        strategyStudy();
+        return;
+      }
       hideFrame();
       const r = init();
       slide.innerHTML =
@@ -520,6 +596,18 @@ window.WorkshopResearch = (() => {
     }
     function renderResearch() {
       init();
+      sidebar.hidden = false;
+      sidebar.inert = store.readOnly;
+      sidebar.innerHTML = WorkshopEvidence.sidebar(team.group, s());
+      if (init().actionError) notify(init().actionError);
+      if (init().inspectStrategies) {
+        strategyStudy();
+        return;
+      }
+      if (init().ownDesign) {
+        ownDesign();
+        return;
+      }
       if (init().free) {
         slide.hidden = false;
         slide.classList.add("research-compact");
@@ -551,14 +639,22 @@ window.WorkshopResearch = (() => {
           detail.training?.taskId ||
           r.trainingAttempts.find((a) => a.id === detail.run?.attemptId)
             ?.taskId,
-        t = !r.free
-          ? flow()?.tasks.find((t) => t.id === originalTaskId) ||
-            (flow()?.phase === "experiment-individual" ? task() : null)
-          : null;
+        t =
+          !r.free &&
+          !r.ownDesign &&
+          !(flow()?.phase === "reflection" && !r.ownDesignDone)
+            ? flow()?.tasks.find((t) => t.id === originalTaskId) ||
+              (flow()?.phase === "experiment-individual" ? task() : null)
+            : null;
       if (t) {
         r.drafts[t.id] ||= {};
         r.drafts[t.id].snapshot = detail.snapshot;
-      } else s().agent = detail.snapshot;
+      } else if (
+        r.ownDesign ||
+        (flow()?.phase === "reflection" && !r.ownDesignDone)
+      )
+        r.ownSnapshot = detail.snapshot;
+      else s().agent = detail.snapshot;
       s().mode = detail.snapshot.design.mode;
       if (detail.training) {
         const event = clone(detail.training);
@@ -595,6 +691,12 @@ window.WorkshopResearch = (() => {
           run.variant = t.variant;
           r.drafts[t.id].step = "result";
           r.drafts[t.id].runId = run.id;
+        } else if (
+          r.ownDesign ||
+          (flow()?.phase === "reflection" && !r.ownDesignDone)
+        ) {
+          run.taskId = "own-design";
+          r.ownStep = "result";
         }
         s().runs.push(run);
       }
@@ -606,11 +708,16 @@ window.WorkshopResearch = (() => {
     async function action(fn) {
       if (busy || store.readOnly) return;
       busy = true;
+      init().actionError = "";
       let failure;
       try {
         await fn();
       } catch (e) {
         failure = e.message;
+        init().actionError =
+          "Nog niet bevestigd: " +
+          failure +
+          " Je antwoorden zijn behouden. Probeer de groepsactie opnieuw.";
       } finally {
         busy = false;
         render(false);
@@ -654,6 +761,10 @@ window.WorkshopResearch = (() => {
         r.reflectionDraft[Number(el.dataset.finalReflection)] = el.value;
         save();
       }
+      if (el.matches("[data-strategy-answer]")) {
+        r.strategyStudy.answer = el.value;
+        save();
+      }
     });
     slide.addEventListener(
       "toggle",
@@ -661,13 +772,107 @@ window.WorkshopResearch = (() => {
         const el = e.target;
         if (el.open && el.dataset.hintId)
           WorkshopEvents.hint(el.dataset.hintId, el.dataset.hintText);
+        if (el.open && el.hasAttribute("data-strategy-reveal")) {
+          init().strategyStudy.revealed = true;
+          WorkshopEvents.record("open", "strategy-traces", {
+            seed: init().strategyStudy.seed,
+          });
+          save();
+        }
       },
       true,
     );
-    slide.addEventListener("click", (e) => {
+    const handleClick = (e) => {
       const b = e.target.closest("button");
       if (!b || !s()?.flow) return;
       const r = init();
+      if (b.hasAttribute("data-study-return")) {
+        api()?.stop();
+        r.ownDesign = false;
+        r.inspectStrategies = false;
+        mounted = "";
+        save();
+        render(false);
+      }
+      if (b.hasAttribute("data-research-revise")) {
+        r.editConfirmed = task().id;
+        r.drafts[task().id].step = "design";
+        save();
+        render(false);
+      }
+      if (b.hasAttribute("data-research-own")) {
+        api()?.stop();
+        r.inspectStrategies = false;
+        r.ownDesign = true;
+        mounted = "";
+        save();
+        render(false);
+      }
+      if (b.hasAttribute("data-research-strategies")) {
+        api()?.stop();
+        r.ownDesign = false;
+        r.inspectStrategies = true;
+        save();
+        render(false);
+      }
+      if (b.hasAttribute("data-strategy-new")) {
+        if (r.strategyStudy.answer?.trim()) {
+          r.strategyStudy.observations ||= [];
+          r.strategyStudy.observations.push({
+            seed: r.strategyStudy.seed,
+            answer: r.strategyStudy.answer,
+          });
+        }
+        r.strategyStudy.seed++;
+        r.strategyStudy.answer = "";
+        r.strategyStudy.confirmed = false;
+        r.strategyStudy.revealed = false;
+        save();
+        render(false);
+      }
+      if (b.hasAttribute("data-strategy-done"))
+        action(async () => {
+          if (!r.strategyStudy.revealed)
+            throw Error(
+              "Bekijk eerst de zes zoekvolgordes en vergelijk de uitkomsten.",
+            );
+          if (!r.strategyStudy.answer?.trim())
+            throw Error(
+              "Beschrijf eerst je verklaring bij de onderzochte kaarten.",
+            );
+          WorkshopEvents.record("attempt", "strategy-study", {
+            answers: [r.strategyStudy.answer],
+            seed: r.strategyStudy.seed,
+            correct: null,
+          });
+          r.strategyStudy.confirmed = true;
+          save(true);
+          await store.flush();
+          r.inspectStrategies = false;
+          save();
+        });
+      if (b.dataset.ownView) {
+        try {
+          if (b.dataset.ownView === "train") api().validateExperiment();
+          else api()?.stop();
+          r.ownStep = b.dataset.ownView;
+          save();
+          render(false);
+        } catch (error) {
+          const msg = slide.querySelector("[data-research-error]");
+          msg.textContent = error.message;
+          msg.hidden = false;
+        }
+      }
+      if (b.hasAttribute("data-own-done"))
+        action(async () => {
+          save(true);
+          await store.flush();
+          r.ownDesignDone = true;
+          r.ownDesign = false;
+          mounted = "";
+          save();
+        });
       if (b.dataset.researchView) {
         const t = task();
         if (b.dataset.researchView === "train") {
@@ -708,6 +913,7 @@ window.WorkshopResearch = (() => {
           save(true);
           await store.flush();
           await team.act("select", { taskId: t.id, runId: id });
+          r.editConfirmed = null;
         });
       if (b.hasAttribute("data-research-conclusion"))
         action(async () => {
@@ -737,7 +943,11 @@ window.WorkshopResearch = (() => {
             correct: null,
             feedback: "Gezamenlijke reflectie ingediend",
           });
-          await team.act("reflection", { answers });
+          await team.act("reflection", {
+            answers,
+            evidenceVersion: 1,
+            questions: reflections,
+          });
         });
       if (b.hasAttribute("data-research-free")) {
         r.free = true;
@@ -754,9 +964,21 @@ window.WorkshopResearch = (() => {
       }
       if (b.hasAttribute("data-research-submit"))
         document.getElementById("submit-dialog").showModal();
-    });
+    };
+    slide.addEventListener("click", handleClick);
+    sidebar.addEventListener("click", handleClick);
     return {
       render: renderResearch,
+      refreshEvidence() {
+        if (sidebar.hidden || sidebar.contains(document.activeElement)) return;
+        const scroll = sidebar.scrollTop,
+          open = [...sidebar.querySelectorAll("details")].map((el) => el.open);
+        sidebar.innerHTML = WorkshopEvidence.sidebar(team.group, s());
+        sidebar
+          .querySelectorAll("details")
+          .forEach((el, i) => (el.open = Boolean(open[i])));
+        sidebar.scrollTop = scroll;
+      },
       intro,
       changed,
       reset() {

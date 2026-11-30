@@ -17,6 +17,7 @@
     <script defer src="./math.js"></script>
     <script defer src="./storage.js"></script>
     <script defer src="./team.js"></script>
+    <script defer src="./evidence.js"></script>
     <script defer src="./research.js"></script>
     <script defer src="./workshop.js"></script>
   </head>
@@ -60,12 +61,19 @@
       <div class="panel">
         <div id="identity-status" role="status" hidden></div>
         <div id="phase-status" role="status" hidden></div>
-        <div id="slide" class="slide"></div>
-        <iframe
-          id="agent"
+        <div id="work-area">
+          <div id="slide" class="slide"></div>
+          <iframe
+            id="agent"
+            hidden
+            title="Werkruimte voor jullie Dobble-agent"
+          ></iframe>
+        </div>
+        <aside
+          id="research-sidebar"
+          aria-label="Onderzoeksresultaten"
           hidden
-          title="Werkruimte voor jullie Dobble-agent"
-        ></iframe>
+        ></aside>
         <div id="notice" role="alert" hidden></div>
         <footer class="nav">
           <button id="back" type="button">← Vorige</button>

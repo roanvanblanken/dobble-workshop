@@ -33,6 +33,7 @@ window.WorkshopStorage = (() => {
     onRemote = () => {},
     createSession,
     lastSent = 0,
+    syncProblem = "",
     failures = 0;
   const read = (k) => {
     try {
@@ -377,11 +378,13 @@ window.WorkshopStorage = (() => {
       entry.dirty = entry.changeId !== sending.changeId;
       entry.pending = null;
       failures = 0;
+      syncProblem = "";
       persist();
       describe();
       schedule(entry.dirty ? 1800 : 45000);
     } catch (error) {
       failures++;
+      syncProblem = error.message;
       show(
         "error",
         "Opslaan mislukt, opnieuw proberen",
@@ -423,7 +426,8 @@ window.WorkshopStorage = (() => {
     }
     if (entry.dirty)
       throw Error(
-        "De server heeft je werk nog niet bevestigd. Probeer opnieuw zodra er verbinding is.",
+        syncProblem ||
+          "De server heeft je werk nog niet bevestigd. Probeer opnieuw opslaan.",
       );
   }
   function adopt(remote) {

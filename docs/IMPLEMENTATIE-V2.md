@@ -1,5 +1,7 @@
 # Feedback v2: implementatie
 
+De nieuwste inhoudelijke controle tegen de aangeleverde presentatie staat in [Afstemming op de slides](AFSTEMMING-SLIDES.md). Deze versie voegt zichtbare onderzoeksresultaten, eigen ontwerpkeuzes, een zelfstandige ontwerpopdracht en een vergelijking op dezelfde kaarten toe en herstelt grote opslagverzoeken.
+
 De begeleide experimenten zijn op 30 november vereenvoudigd naar drie stappen: beloningen aanpassen, trainen en resultaat bevestigen. Iedere leerling krijgt één concrete opdracht tegelijk. De editor begint bij nieuwe opdrachten met de basisregels; de leerling voert de wijziging zelf uit. Zie [vereenvoudiging van de experimenten](VARIANTEN-VEREENVOUDIGING.md) voor de wijzigingen en verificatie.
 
 De twee feedbackdocumenten zijn samen verwerkt. De aanvullende behouds- en robuustheidseisen hebben voorrang. Uitgangspunt en bestaande functies staan in [INVENTARISATIE.md](INVENTARISATIE.md); uitgevoerde controles staan in [TESTRAPPORT-V2.md](TESTRAPPORT-V2.md).

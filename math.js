@@ -539,7 +539,7 @@
       return (
         title(
           "Orden de kaarten · voorbeeld",
-          "Sleep elke kaart naar haar groep, of kies eerst de kaart en daarna de groep. Vervolgens onderzoeken we waarom er maximaal twee kaarten per groep passen.",
+          "Sleep elke kaart naar haar groep, of kies eerst de kaart en daarna de groep. Onderzoek vervolgens hoeveel kaarten er in één groep kunnen passen.",
         ) +
         rules() +
         `<div class="split"><div class="visual math-sort"><div class="math-start">${card([0, 1, 2])}<span>Startkaart</span></div>
@@ -625,7 +625,7 @@
       return (
         title(
           "Maximaal aantal kaarten per groep bij drie symbolen",
-          "We onderzoeken één groep en laten zien waarom daarin maximaal twee kaarten passen. Kies hiervoor een kaart uit een andere groep. Die noemen we de buitenstaander.",
+          "Onderzoek hoeveel kaarten er in één groep kunnen passen. Kies hiervoor een kaart uit een andere groep. Die noemen we de buitenstaander.",
         ) +
         visual(
           proofBoard(frame) + pairCaption(frame),

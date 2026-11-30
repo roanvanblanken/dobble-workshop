@@ -11,6 +11,7 @@ let connected = false,
   lockedMode = null;
 let semanticEditing = false;
 let guided = null,
+  ownWorkspace = false,
   availableRuns = [],
   selectedPlayId = "",
   pendingTraining = null;
@@ -538,6 +539,8 @@ function params() {
 $("trainBtn").onclick = () => {
   let p;
   try {
+    if ((guided || ownWorkspace) && !prediction.trim())
+      throw Error("Noteer eerst wat je verwacht van dit ontwerp en waarom.");
     p = params();
   } catch (e) {
     $("trainStatus").textContent = e.message;
@@ -561,7 +564,7 @@ $("trainBtn").onclick = () => {
   }
   pendingTraining = {
     id: crypto.randomUUID(),
-    taskId: guided?.task.id || "free",
+    taskId: guided?.task.id || (ownWorkspace ? "own-design" : "free"),
     startedAt: new Date().toISOString(),
     tick: performance.now(),
     config: clone(p),
@@ -1417,6 +1420,7 @@ function restore(saved) {
   }
 }
 function configureExperiment(spec) {
+  ownWorkspace = false;
   semanticEditing = true;
   const old = guided?.task?.id;
   guided = clone(spec);
@@ -1459,6 +1463,7 @@ function configureExperiment(spec) {
 }
 function freeExperiment() {
   guided = null;
+  ownWorkspace = false;
   document.body.classList.remove("guided-workshop");
   delete document.body.dataset.guidedVariant;
   for (const id of fields) $(id).disabled = false;
@@ -1530,7 +1535,8 @@ window.agentWorkshop = {
       setMode(mode);
     switchPage(view);
     window.scrollTo(0, 0);
-    if (view === "design" && !tourSeen && !guided) tour.start();
+    if (view === "design" && !tourSeen && !guided && !ownWorkspace)
+      tour.start();
   },
   snapshot,
   reset() {
@@ -1555,6 +1561,50 @@ window.agentWorkshop = {
   },
   restore,
   configureExperiment,
+  prepareOwnDesign(saved, mode) {
+    if (saved) restore(saved);
+    else {
+      window.agentWorkshop.reset();
+      setMode(mode);
+    }
+    freeExperiment();
+    ownWorkspace = true;
+    semanticEditing = false;
+    settings = { k: 6, cards: 13, overlap: 1 };
+    for (const id of fields) {
+      $(id).value = P.base[id];
+      $(id).disabled = true;
+    }
+    refreshSettings();
+    for (const id of ["cardsValue", "symbolsValue", "overlapValue"])
+      $(id).disabled = true;
+    document.body.classList.add("guided-workshop");
+    document.body.dataset.guidedVariant = "add";
+    $("prediction").closest("details").open = true;
+    refreshTraining();
+  },
+  compareStrategies(seed = 701) {
+    const cfg = { k: 6, cards: 13, overlap: 1 },
+      setup = C.setup(C.rng(seed), cfg),
+      card = setup.a[0],
+      center = setup.center,
+      known = C.knowledge();
+    for (const seen of setup.a.slice(1)) C.observe(known, seen);
+    const symbols = (items) =>
+      items.map((s) => ({ ...s, ...S.get(s.id), seen: known[s.id] || 0 }));
+    return {
+      card: symbols(card),
+      center: symbols(center),
+      traces: C.STRATEGIES.map((name, i) => {
+        const trace = C.search(card, center, i, known, C.rng(seed + 99));
+        return {
+          name,
+          steps: trace.steps,
+          symbols: symbols(trace.ix.slice(0, trace.steps).map((n) => card[n])),
+        };
+      }),
+    };
+  },
   validateExperiment() {
     return params();
   },

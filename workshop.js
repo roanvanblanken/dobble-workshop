@@ -119,9 +119,12 @@
         if (
           authority !== lastFlowView ||
           target !== session.page ||
-          !slide.contains(document.activeElement)
+          (!slide.contains(document.activeElement) &&
+            document.activeElement !== frame &&
+            !$("research-sidebar").contains(document.activeElement))
         )
           render(false);
+        else research.refreshEvidence();
         return;
       }
       if (team.locked() || teamBlocked || session.page === 0) render(false);
@@ -600,6 +603,10 @@
   function nav() {
     const p = session.page;
     if (team.v2 && p >= 12 && p < 17) {
+      if (session.research?.ownDesign || session.research?.inspectStrategies) {
+        $("work-mode").textContent = "Zelfstandig";
+        $("work-mode").className = "individual";
+      }
       $("back").hidden = true;
       $("next").hidden = p !== 12;
       $("next").textContent = "Begin het onderzoek →";
@@ -640,6 +647,7 @@
     showFrame();
   });
   function render(focus = true, reloadAgent = false) {
+    $("research-sidebar").hidden = true;
     session.mode ||= session.python ? "code" : "blocks";
     team.reset();
     if (stopped()) {
@@ -797,6 +805,7 @@
       $("next").hidden = true;
   }
   function renderStopped() {
+    $("research-sidebar").hidden = true;
     WorkshopMath.unmount();
     WorkshopEvents.pause();
     clockRunning = false;
@@ -944,9 +953,11 @@
       session.page < 3 ||
       session.page === 17 ||
       (team.v2 &&
-        ["experiment-individual", "experiment-shared"].includes(
-          team.group.flow.phase,
-        ));
+        (session.research?.ownDesign ||
+          session.research?.inspectStrategies ||
+          ["experiment-individual", "experiment-shared"].includes(
+            team.group.flow.phase,
+          )));
     if (!$("phase-status").hidden)
       $("phase-status").textContent = team.v2
         ? team.group.flow.phase === "math-individual"
