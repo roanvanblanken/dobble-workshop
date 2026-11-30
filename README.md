@@ -1,5 +1,7 @@
 # Dobble Workshop
 
+**Korte informaticaroute:** twee onderzoeken over beloningspunten en symbolenaantallen, met twee vergelijkingsvragen per onderzoek en twee eindvragen. Een vrij eigen ontwerp en de losse strategievergelijking zijn verdieping. Blokken kunnen altijd opnieuw worden toegevoegd. **Opnieuw beginnen met deze proef** herstelt de basisregels; **Vorig ontwerp terugzetten** haalt het vorige concept terug. Opgeslagen trainingen worden niet gewist. Zie [Korte route en herstel](docs/KORTE-ROUTE.md).
+
 **Verwijderen en resetten:** de docent kan nu ieder groepje, een ronde of alle groepjes definitief verwijderen. Gekoppelde leerlingtabbladen beginnen automatisch met een lege poging zodra zij verbinding hebben. Oude opslagverzoeken kunnen het verwijderde werk niet terugplaatsen. Zelf **Groepje verlaten** brengt je voortaan direct naar een nieuwe, ongekoppelde poging; het oude werk blijft bij die vorige poging bewaard totdat de docent het verwijdert.
 
 **Afsluiten en van groepje wisselen:** via Afsluiten kun je bewaren en stoppen of het groepje verlaten. Bij vertrek blijven antwoorden en trainingen bij de oude poging bewaard; daarna kun je een nieuwe poging beginnen voor een ander groepje. Openstaande varianten worden herverdeeld en zo nodig krijgt de groep een andere leider. Een door de docent afgesloten workshop blijft alleen-lezen beschikbaar. Een nog niet bevestigd lokaal concept blijft als back-up op hetzelfde apparaat staan en wordt bij heropenen hersteld.

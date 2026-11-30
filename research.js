@@ -23,10 +23,8 @@ window.WorkshopResearch = (() => {
       ? v.toLocaleString("nl-NL", { maximumFractionDigits: 2 })
       : "Onbekend";
   const reflections = [
-    "Welke beloningsregels werkten goed voor jullie agent? Onderbouw met jullie eigen ontwerpen en metingen.",
-    "Hoe hebben jullie zelf een beloningsfunctie ontworpen, getraind en getest? Vergelijk ook met de willekeurige bot.",
-    "Welke zoekstrategie koos jullie agent het vaakst? Hoe verklaren jullie dat vanuit de beloningen en jullie vergelijking op dezelfde kaarten?",
-    "Wat heeft de agent geleerd en wat hebben de ontwerpers vooraf vastgelegd?",
+    "Welke beloningskeuze werkte volgens jullie het beste? Gebruik een resultaat en de gekozen zoekstrategie.",
+    "Hoe leert de agent van jullie punten, en wat ligt vooraf vast in het programma?",
   ];
   const hintTexts = [
     "Controleer welke instelling je mag veranderen. Houd alle andere instellingen gelijk.",
@@ -203,9 +201,9 @@ window.WorkshopResearch = (() => {
       frame.hidden = store.readOnly || step === "result";
       slide.hidden = false;
       slide.innerHTML =
-        '<div class="research-heading"><div><p class="research-stage">Experiment ' +
-        f.experiment +
-        " van 3 / " +
+        '<div class="research-heading"><div><p class="research-stage">Onderzoek ' +
+        (P.experiments(f).indexOf(f.experiment) + 1) +
+        " van 2 / " +
         {
           design: "Stap 1: beloningen",
           train: "Stap 2: trainen",
@@ -221,11 +219,15 @@ window.WorkshopResearch = (() => {
               ? "Noteer wat je verwacht en klik op Start training. De agent oefent 1.500 potjes."
               : "Bekijk de uitkomst en bevestig het resultaat voor jullie vergelijking.",
         ) +
-        "</p></div>" +
+        '</p></div><div class="research-tools">' +
         (step === "design"
           ? '<button class="primary" data-research-view="train">Controleer en naar trainen</button>'
           : '<button class="research-back" data-research-view="design">Beloningen aanpassen</button>') +
-        '</div><p data-research-error role="alert" hidden></p>' +
+        "<button data-research-restart>Opnieuw beginnen met deze proef</button>" +
+        (draft.beforeRestart
+          ? "<button data-research-undo-restart>Vorig ontwerp terugzetten</button>"
+          : "") +
+        '</div></div><p data-research-error role="alert" hidden></p>' +
         (step === "result" && selectedRun
           ? '<div class="research-outcome"><div><strong>' +
             pct(selectedRun.evaluation.rate) +
@@ -279,6 +281,15 @@ window.WorkshopResearch = (() => {
       } else if (api()) api().open(step === "design" ? "design" : "train");
     }
     function instruction(t, condition) {
+      if (t.variant === "reference" || t.variant === "repeat")
+        return (
+          "Dit is de basisagent voor de vergelijking. Laat de drie basisregels en hun punten ongewijzigd. " +
+          (t.experiment === 3
+            ? "De andere proeven veranderen het aantal symbolen."
+            : t.experiment === 1
+              ? "De andere proeven voegen een positieve regel toe of laten er één weg."
+              : "De andere proeven passen de punten aan.")
+        );
       if (t.experiment === 1) {
         if (t.variant === "remove")
           return "Kies zelf welke positieve basisvoorwaarde je weglaat. Voorspel wat dit doet met het zoekgedrag. Houd de andere regels gelijk.";
@@ -409,25 +420,23 @@ window.WorkshopResearch = (() => {
       hideFrame();
       const f = flow(),
         r = init(),
-        answers = r.comparisonDrafts?.[f.experiment] || ["", "", ""];
+        answers = r.shortComparisonDrafts?.[f.experiment] || ["", ""];
       slide.innerHTML =
-        '<span class="eyebrow">Experiment ' +
-        f.experiment +
-        ' · Samen</span><h2 tabindex="-1">Vergelijk jullie resultaten</h2><p>' +
+        '<p class="research-stage">Onderzoek ' +
+        (P.experiments(f).indexOf(f.experiment) + 1) +
+        ' van 2 / Samen</p><h2 tabindex="-1">Vergelijk jullie resultaten</h2><p>' +
         h(P.questions[f.experiment]) +
         " Vergelijk jullie uitkomsten in de tabel.</p>" +
         comparison(f.experiment) +
         (team.isLeader
           ? (f.experiment === 3
               ? [
-                  "Welke verschillen tussen de proeven zijn vooraf ingesteld? Beoordeel of deze vergelijking eerlijk is.",
-                  "Wat gebeurt er met winkans, zoekstappen en het aandeel bekeken symbolen bij 4, 6 en 8 symbolen? Gebruik de metingen.",
-                  "Hoe verklaar je de verschillen? Wat kun je hiermee wel en niet zeggen over de invloed van het aantal symbolen?",
+                  "Wat verandert er in winkans en zoekstappen bij meer symbolen? Gebruik ook het aandeel bekeken symbolen.",
+                  "Hoe verklaar je de verschillen, en wat kun je uit deze proef niet concluderen?",
                 ]
               : [
-                  "Welke beloningskeuzes hebben jullie zelf gemaakt? Wat bleef hetzelfde om eerlijk te vergelijken?",
-                  "Welke invloed hebben die keuzes op prestaties en de vaakst gekozen zoekstrategieën? Gebruik de metingen.",
-                  "Hoe verklaren jullie het effect vanuit de beloningen? Wat kun je uit deze vergelijking niet concluderen?",
+                  "Welke beloningskeuze maakten jullie en welk verschil zie je met de basisagent? Gebruik de metingen.",
+                  "Hoe verklaar je dit vanuit de beloningen en de gekozen zoekstrategie?",
                 ]
             )
               .map(
@@ -441,7 +450,7 @@ window.WorkshopResearch = (() => {
                   "</textarea></label>",
               )
               .join("") +
-            (f.experiment === 1
+            (f.experiment === 1 && P.experiments(f).includes(2)
               ? '<details class="research-help"><summary>Andere beloning kiezen voor experiment 2</summary><label>Welke beloning?<select data-weight-condition><option value="quick" ' +
                 (r.condition !== "win" ? "selected" : "") +
                 '>Match binnen twee zoekstappen (+2)</option><option value="win" ' +
@@ -475,6 +484,7 @@ window.WorkshopResearch = (() => {
         (step === "design"
           ? '<button class="primary" data-own-view="train">Controleer ontwerp en naar trainen</button>'
           : '<button data-own-view="design">Mijn ontwerp aanpassen</button>') +
+        "<button data-own-restart>Opnieuw beginnen met dit ontwerp</button>" +
         '<p data-research-error role="alert" hidden></p>' +
         (step === "result" && run
           ? WorkshopEvidence.metrics(run) +
@@ -482,11 +492,10 @@ window.WorkshopResearch = (() => {
             '<button class="primary" data-own-done>Bewaar eigen ontwerp en verder</button>'
           : "") +
         '<details class="research-help"><summary>Denkvragen bij het ontwerpen</summary><p>Welk gedrag wil je stimuleren? Kunnen twee regels elkaar versterken of tegenwerken? Welke meting zou jouw verwachting ondersteunen of tegenspreken?</p></details>';
-      if (flow().phase !== "reflection")
-        slide.insertAdjacentHTML(
-          "beforeend",
-          "<button data-study-return>Terug naar experiment</button>",
-        );
+      slide.insertAdjacentHTML(
+        "beforeend",
+        "<button data-study-return>Terug naar de workshop</button>",
+      );
       if (!frame.hasAttribute("src")) frame.src = "./agent/index.html";
       if (api()) {
         if (mounted !== "own:" + s().id) {
@@ -509,29 +518,19 @@ window.WorkshopResearch = (() => {
         h(r.strategyStudy.answer) +
         "</textarea></label>" +
         '<button data-strategy-new>Ander kaartenpaar onderzoeken</button> <button class="primary" data-strategy-done>Vergelijking bewaren en verder</button><p data-research-error role="alert" hidden></p>';
-      if (flow().phase !== "reflection")
-        slide.insertAdjacentHTML(
-          "beforeend",
-          "<button data-study-return>Terug naar experiment</button>",
-        );
+      slide.insertAdjacentHTML(
+        "beforeend",
+        "<button data-study-return>Terug naar de workshop</button>",
+      );
       WorkshopEvents.open("strategy-study", "individual", !store.readOnly);
     }
     function reflection() {
-      if (!init().ownDesignDone) {
-        init().ownDesign = true;
-        ownDesign();
-        return;
-      }
-      if (!init().strategyStudy?.confirmed) {
-        init().inspectStrategies = true;
-        strategyStudy();
-        return;
-      }
       hideFrame();
       const r = init();
       slide.innerHTML =
         '<h2 tabindex="-1">Wat hebben jullie ontdekt?</h2>' +
         [1, 2, 3]
+          .filter((e) => flow().conclusions[e])
           .map(
             (e) =>
               "<details><summary>Vergelijking " +
@@ -556,7 +555,7 @@ window.WorkshopResearch = (() => {
                   '<textarea data-final-reflection="' +
                   i +
                   '" maxlength="6000">' +
-                  h(r.reflectionDraft?.[i]) +
+                  h(r.shortReflectionDraft?.[i]) +
                   "</textarea></label>",
               )
               .join("") +
@@ -599,6 +598,10 @@ window.WorkshopResearch = (() => {
     }
     function renderResearch() {
       init();
+      if (flow()?.phase === "reflection" && !init().optionalStudy) {
+        init().ownDesign = false;
+        init().inspectStrategies = false;
+      }
       sidebar.hidden = false;
       sidebar.inert = store.readOnly;
       refreshEvidence();
@@ -643,20 +646,14 @@ window.WorkshopResearch = (() => {
           r.trainingAttempts.find((a) => a.id === detail.run?.attemptId)
             ?.taskId,
         t =
-          !r.free &&
-          !r.ownDesign &&
-          !(flow()?.phase === "reflection" && !r.ownDesignDone)
+          !r.free && !r.ownDesign
             ? flow()?.tasks.find((t) => t.id === originalTaskId) ||
               (flow()?.phase === "experiment-individual" ? task() : null)
             : null;
       if (t) {
         r.drafts[t.id] ||= {};
         r.drafts[t.id].snapshot = detail.snapshot;
-      } else if (
-        r.ownDesign ||
-        (flow()?.phase === "reflection" && !r.ownDesignDone)
-      )
-        r.ownSnapshot = detail.snapshot;
+      } else if (r.ownDesign) r.ownSnapshot = detail.snapshot;
       else s().agent = detail.snapshot;
       s().mode = detail.snapshot.design.mode;
       if (detail.training) {
@@ -694,10 +691,7 @@ window.WorkshopResearch = (() => {
           run.variant = t.variant;
           r.drafts[t.id].step = "result";
           r.drafts[t.id].runId = run.id;
-        } else if (
-          r.ownDesign ||
-          (flow()?.phase === "reflection" && !r.ownDesignDone)
-        ) {
+        } else if (r.ownDesign) {
           run.taskId = "own-design";
           r.ownStep = "result";
         }
@@ -765,15 +759,16 @@ window.WorkshopResearch = (() => {
       const r = init(),
         el = e.target;
       if (el.dataset.conclusion !== undefined) {
-        r.comparisonDrafts ||= {};
-        r.comparisonDrafts[flow().experiment] ||= ["", "", ""];
-        r.comparisonDrafts[flow().experiment][Number(el.dataset.conclusion)] =
-          el.value;
+        r.shortComparisonDrafts ||= {};
+        r.shortComparisonDrafts[flow().experiment] ||= ["", ""];
+        r.shortComparisonDrafts[flow().experiment][
+          Number(el.dataset.conclusion)
+        ] = el.value;
         save();
       }
       if (el.dataset.finalReflection !== undefined) {
-        r.reflectionDraft ||= ["", "", "", ""];
-        r.reflectionDraft[Number(el.dataset.finalReflection)] = el.value;
+        r.shortReflectionDraft ||= ["", ""];
+        r.shortReflectionDraft[Number(el.dataset.finalReflection)] = el.value;
         save();
       }
       if (el.matches("[data-strategy-answer]")) {
@@ -801,10 +796,40 @@ window.WorkshopResearch = (() => {
       const b = e.target.closest("button");
       if (!b || !s()?.flow) return;
       const r = init();
+      if (b.hasAttribute("data-own-restart")) {
+        api()?.stop();
+        if (r.ownSnapshot) r.ownBeforeRestart = clone(r.ownSnapshot);
+        delete r.ownSnapshot;
+        r.ownStep = "design";
+        mounted = "";
+        save();
+        render(false);
+      }
+      if (
+        b.hasAttribute("data-research-restart") ||
+        b.hasAttribute("data-research-undo-restart")
+      ) {
+        const t = task(),
+          draft = r.drafts[t.id];
+        api()?.stop();
+        if (b.hasAttribute("data-research-undo-restart")) {
+          draft.snapshot = draft.beforeRestart;
+          delete draft.beforeRestart;
+        } else {
+          if (draft.snapshot) draft.beforeRestart = clone(draft.snapshot);
+          delete draft.snapshot;
+        }
+        draft.step = "design";
+        if (flow().selected[t.id]) r.editConfirmed = t.id;
+        mounted = "";
+        save();
+        render(false);
+      }
       if (b.hasAttribute("data-study-return")) {
         api()?.stop();
         r.ownDesign = false;
         r.inspectStrategies = false;
+        r.optionalStudy = false;
         mounted = "";
         save();
         render(false);
@@ -819,6 +844,7 @@ window.WorkshopResearch = (() => {
         api()?.stop();
         r.inspectStrategies = false;
         r.ownDesign = true;
+        r.optionalStudy = true;
         mounted = "";
         save();
         render(false);
@@ -827,6 +853,7 @@ window.WorkshopResearch = (() => {
         api()?.stop();
         r.ownDesign = false;
         r.inspectStrategies = true;
+        r.optionalStudy = true;
         save();
         render(false);
       }
@@ -864,6 +891,7 @@ window.WorkshopResearch = (() => {
           save(true);
           await store.flush();
           r.inspectStrategies = false;
+          r.optionalStudy = false;
           save();
         });
       if (b.dataset.ownView) {
@@ -885,6 +913,7 @@ window.WorkshopResearch = (() => {
           await store.flush();
           r.ownDesignDone = true;
           r.ownDesign = false;
+          r.optionalStudy = false;
           mounted = "";
           save();
         });
@@ -932,9 +961,9 @@ window.WorkshopResearch = (() => {
         });
       if (b.hasAttribute("data-research-conclusion"))
         action(async () => {
-          const answers = r.comparisonDrafts?.[flow().experiment] || [];
-          if (answers.length !== 3 || answers.some((x) => !x.trim()))
-            throw Error("Beantwoord alle drie de vergelijkingsvragen.");
+          const answers = r.shortComparisonDrafts?.[flow().experiment] || [];
+          if (answers.length !== 2 || answers.some((x) => !x.trim()))
+            throw Error("Beantwoord de twee vergelijkingsvragen.");
           WorkshopEvents.record("attempt", "comparison-" + flow().experiment, {
             scope: "shared",
             answers,
@@ -949,9 +978,9 @@ window.WorkshopResearch = (() => {
         });
       if (b.hasAttribute("data-research-reflection"))
         action(async () => {
-          const answers = r.reflectionDraft || [];
-          if (answers.length !== 4 || answers.some((x) => !x.trim()))
-            throw Error("Beantwoord de vier reflectievragen.");
+          const answers = r.shortReflectionDraft || [];
+          if (answers.length !== 2 || answers.some((x) => !x.trim()))
+            throw Error("Beantwoord de twee reflectievragen.");
           WorkshopEvents.record("attempt", "final-reflection", {
             scope: "shared",
             answers,
@@ -960,7 +989,7 @@ window.WorkshopResearch = (() => {
           });
           await team.act("reflection", {
             answers,
-            evidenceVersion: 1,
+            evidenceVersion: 2,
             questions: reflections,
           });
         });

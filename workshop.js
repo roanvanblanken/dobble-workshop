@@ -216,8 +216,8 @@
               key: "e" + f.experiment + "-" + f.phase,
               research: true,
               name:
-                "Experiment " +
-                f.experiment +
+                "Onderzoek " +
+                (DobbleProtocol.experiments(f).indexOf(f.experiment) + 1) +
                 (f.phase === "experiment-individual"
                   ? " zelfstandig"
                   : " vergelijken"),

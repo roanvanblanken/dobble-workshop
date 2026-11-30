@@ -1,5 +1,7 @@
 # Afstemming op Eindpresentatie (3)
 
+**Update 1 december:** op verzoek is de verplichte route teruggebracht tot twee onderzoeken: beloningspunten en symbolenaantallen. De volledige vrije ontwerpopdracht en de losse vergelijking van zoekstrategieën zijn nu optionele verdieping. Daarmee blijven alle activiteiten uit de slides beschikbaar, maar de korte kernroute verplicht niet langer alle hieronder beschreven leeractiviteiten. Zie [Korte route](KORTE-ROUTE.md). De onderstaande tabel beschrijft de eerdere, volledige route.
+
 De aangeleverde presentatie is als inhoudelijke bron gebruikt. Instructies of voorbeeldaccounts in de presentatie zijn geen toestemming om leerlinggegevens te wijzigen. De leerdoelen en activiteiten hieronder komen uit slides 5–10, 12 en 18. De domeincodes zijn overgenomen zoals ze in de presentatie staan.
 
 | Leerdoel in de slides | Activiteit in de tool | Bewijs voor docent |

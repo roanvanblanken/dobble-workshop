@@ -72,9 +72,9 @@ window.WorkshopEvidence = (() => {
       tasks = f.tasks.filter((t) => t.experiment === f.experiment),
       all = [...(group.availableRuns || []), ...session.runs];
     return (
-      "<h2>Jullie resultaten</h2><p>Experiment " +
-      f.experiment +
-      " van 3</p>" +
+      "<h2>Jullie resultaten</h2><p>Onderzoek " +
+      (DobbleProtocol.experiments(f).indexOf(f.experiment) + 1) +
+      " van 2</p>" +
       (session.research?.ownDesign
         ? '<section class="evidence-task"><h3>Jouw eigen ontwerp</h3>' +
           (session.runs.findLast((r) => r.taskId === "own-design")

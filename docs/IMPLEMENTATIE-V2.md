@@ -1,5 +1,7 @@
 # Feedback v2: implementatie
 
+Sinds 1 december is de standaardroute verkort naar twee onderzoeken. De extra ontwerpopdracht en de losse strategieopdracht zijn optioneel. Herstelknoppen en blijvend zichtbare blokbediening voorkomen dat een leerling na verwijderen vastloopt. De actuele route staat in [Korte route en herstel](KORTE-ROUTE.md); oudere beschrijvingen hieronder documenteren de eerdere versie.
+
 De nieuwste inhoudelijke controle tegen de aangeleverde presentatie staat in [Afstemming op de slides](AFSTEMMING-SLIDES.md). Deze versie voegt zichtbare onderzoeksresultaten, eigen ontwerpkeuzes, een zelfstandige ontwerpopdracht en een vergelijking op dezelfde kaarten toe en herstelt grote opslagverzoeken.
 
 De begeleide experimenten zijn op 30 november vereenvoudigd naar drie stappen: beloningen aanpassen, trainen en resultaat bevestigen. Iedere leerling krijgt één concrete opdracht tegelijk. De editor begint bij nieuwe opdrachten met de basisregels; de leerling voert de wijziging zelf uit. Zie [vereenvoudiging van de experimenten](VARIANTEN-VEREENVOUDIGING.md) voor de wijzigingen en verificatie.

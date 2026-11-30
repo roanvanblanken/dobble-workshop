@@ -264,6 +264,7 @@ window.WorkshopTeam = (() => {
             "POST",
             {
               ...structuredClone(body),
+              route: "short",
               actionId,
               groupRevision: group.revision,
             },
