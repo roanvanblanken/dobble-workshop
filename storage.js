@@ -24,6 +24,7 @@ window.WorkshopStorage = (() => {
     timer,
     activeSync,
     working = false,
+    writesHeld = 0,
     paused = false,
     suspended = false,
     conflict = false,
@@ -34,6 +35,7 @@ window.WorkshopStorage = (() => {
     createSession,
     lastSent = 0,
     syncProblem = "",
+    lastStatus = "",
     failures = 0;
   const read = (k) => {
     try {
@@ -116,6 +118,9 @@ window.WorkshopStorage = (() => {
     remember();
   }
   function show(state, label, detail) {
+    const signature = JSON.stringify([state, localOK, label, detail]);
+    if (signature === lastStatus) return;
+    lastStatus = signature;
     status(
       state,
       localOK ? label : "Lokale opslag vol",
@@ -156,6 +161,18 @@ window.WorkshopStorage = (() => {
         "saved",
         "Alle wijzigingen opgeslagen",
         "De server heeft de wijzigingen bevestigd.",
+      );
+    if (working)
+      return show(
+        "syncing",
+        "Bezig met opslaan",
+        "De server bevestigt de wijzigingen.",
+      );
+    if (syncProblem)
+      return show(
+        "error",
+        "Opslaan mislukt, opnieuw proberen",
+        syncProblem + " Je werk en de wachtrij blijven lokaal bewaard.",
       );
     if (!navigator.onLine)
       return show(
@@ -199,6 +216,7 @@ window.WorkshopStorage = (() => {
     if (!entry || paused || suspended || readOnly) return;
     entry.session = session;
     entry.changeId = crypto.randomUUID();
+    entry.generation = (entry.generation || 0) + 1;
     entry.dirty = true;
     persist();
     describe();
@@ -323,13 +341,23 @@ window.WorkshopStorage = (() => {
     entry.revision = remote.revision;
     entry.pending = null;
     entry.changeId = crypto.randomUUID();
+    entry.generation = (entry.generation || 0) + 1;
+    if (!entry.dirty) entry.confirmedGeneration = entry.generation;
     conflict = false;
     persist();
     describe();
     onRemote(entry.session);
   }
-  function sync() {
-    if (!proxy || !entry?.dirty || working || suspended || readOnly || paused)
+  function sync(manual = false) {
+    if (
+      !proxy ||
+      !entry?.dirty ||
+      working ||
+      suspended ||
+      readOnly ||
+      paused ||
+      (writesHeld && !manual)
+    )
       return activeSync;
     activeSync = send();
     return activeSync;
@@ -343,7 +371,9 @@ window.WorkshopStorage = (() => {
         session: copy(entry.session),
         revision: entry.revision,
         changeId: entry.changeId,
+        generation: entry.generation || 0,
       };
+    entry.pending.generation ??= 0;
     persist();
     const sending = copy(entry.pending);
     try {
@@ -353,7 +383,11 @@ window.WorkshopStorage = (() => {
         credentials: "omit",
         redirect: "error",
         signal: AbortSignal.timeout(20000),
-        body: JSON.stringify(sending),
+        body: JSON.stringify({
+          session: sending.session,
+          revision: sending.revision,
+          changeId: sending.changeId,
+        }),
       });
       if (entry.session.id !== sending.session.id) return;
       if (res.status === 410) {
@@ -375,6 +409,10 @@ window.WorkshopStorage = (() => {
         throw Error("Onbekend opslagantwoord.");
       entry.revision = result.revision;
       entry.baseSession = copy(sending.session);
+      entry.confirmedGeneration = Math.max(
+        entry.confirmedGeneration || 0,
+        sending.generation,
+      );
       entry.dirty = entry.changeId !== sending.changeId;
       entry.pending = null;
       failures = 0;
@@ -408,6 +446,11 @@ window.WorkshopStorage = (() => {
       return;
     }
     const identityId = entry.session.id;
+    // Confirm the work present at this click. Later timer updates must not keep
+    // the barrier open forever; they retain their own dirty flag and queued save.
+    entry.generation ??= entry.dirty ? 1 : 0;
+    entry.confirmedGeneration ??= entry.dirty ? 0 : entry.generation;
+    const targetGeneration = entry.generation;
     if (!proxy) {
       persist();
       if (!localOK)
@@ -418,15 +461,24 @@ window.WorkshopStorage = (() => {
     clearTimeout(timer);
     await activeSync;
     if (entry.session.id !== identityId) return;
-    for (let n = 0; entry.dirty && n < 3; n++) {
+    for (
+      let n = 0;
+      entry.dirty &&
+      (entry.confirmedGeneration || 0) < targetGeneration &&
+      n < 3;
+      n++
+    ) {
       if (conflict) await reconcile();
       if (entry.session.id !== identityId) return;
-      await sync();
+      await sync(true);
       if (entry.session.id !== identityId) return;
     }
-    if (entry.dirty)
+    if (entry.dirty && (entry.confirmedGeneration || 0) < targetGeneration)
       throw Error(
         syncProblem ||
+          (paused
+            ? "Bewaren is tijdelijk gepauzeerd tijdens de groepswissel. Probeer opnieuw zodra de groepsstatus is bijgewerkt."
+            : "") ||
           "De server heeft je werk nog niet bevestigd. Probeer opnieuw opslaan.",
       );
   }
@@ -467,6 +519,10 @@ window.WorkshopStorage = (() => {
       entry.dirty = true;
       entry.changeId = crypto.randomUUID();
     }
+    entry.generation = (entry.generation || 0) + 1;
+    entry.confirmedGeneration = entry.dirty
+      ? entry.generation - 1
+      : entry.generation;
     conflict = false;
     persist();
     describe();
@@ -477,6 +533,10 @@ window.WorkshopStorage = (() => {
     const identityId = entry.session.id;
     if (entry.dirty) await flush();
     if (entry.session.id !== identityId) return;
+    if (entry.dirty) {
+      await reconcile();
+      return;
+    }
     const res = await fetch(proxy + "/sessions/" + entry.session.id, {
       headers: headers(),
       credentials: "omit",
@@ -536,33 +596,42 @@ window.WorkshopStorage = (() => {
   }
   setInterval(pollLifecycle, 6000);
   async function groupRequest(path, method = "GET", body) {
-    const identityId = entry.session.id;
-    if (method !== "GET" || !entry.revision) await flush();
-    if (entry.session.id !== identityId)
-      throw Error("De docent heeft je poging gereset. Begin opnieuw.");
-    const res = await fetch(proxy + path, {
-      method,
-      headers: headers(),
-      credentials: "omit",
-      redirect: "error",
-      signal: AbortSignal.timeout(20000),
-      ...(body
-        ? { body: JSON.stringify({ ...body, revision: entry.revision }) }
-        : {}),
-    });
-    const result = await res.json();
-    if (entry.session.id !== identityId)
-      throw Error("De docent heeft je poging gereset. Begin opnieuw.");
-    if (res.status === 410) {
-      await resetDeleted(identityId);
-      throw Error("De docent heeft je poging gereset. Begin opnieuw.");
+    const holdsWrites = method !== "GET";
+    if (holdsWrites) writesHeld++;
+    try {
+      const identityId = entry.session.id;
+      if (method !== "GET" || !entry.revision) await flush();
+      if (entry.session.id !== identityId)
+        throw Error("De docent heeft je poging gereset. Begin opnieuw.");
+      const res = await fetch(proxy + path, {
+        method,
+        headers: headers(),
+        credentials: "omit",
+        redirect: "error",
+        signal: AbortSignal.timeout(20000),
+        ...(body
+          ? { body: JSON.stringify({ ...body, revision: entry.revision }) }
+          : {}),
+      });
+      const result = await res.json();
+      if (entry.session.id !== identityId)
+        throw Error("De docent heeft je poging gereset. Begin opnieuw.");
+      if (res.status === 410) {
+        await resetDeleted(identityId);
+        throw Error("De docent heeft je poging gereset. Begin opnieuw.");
+      }
+      if (!res.ok) {
+        const e = Error(result.error || "De groepsactie is niet gelukt.");
+        e.status = res.status;
+        throw e;
+      }
+      return result;
+    } finally {
+      if (holdsWrites) {
+        writesHeld--;
+        schedule();
+      }
     }
-    if (!res.ok) {
-      const e = Error(result.error || "De groepsactie is niet gelukt.");
-      e.status = res.status;
-      throw e;
-    }
-    return result;
   }
   async function retry() {
     if (conflict) await reconcile();
@@ -679,6 +748,8 @@ window.WorkshopStorage = (() => {
     if (!entry?.token || !entry?.session?.id) return fresh();
     key = profileKey(entry.session.id);
     entry.pending ||= null;
+    entry.generation ??= entry.dirty ? 1 : 0;
+    entry.confirmedGeneration ??= entry.dirty ? 0 : entry.generation;
     acquire();
     persist();
     describe();

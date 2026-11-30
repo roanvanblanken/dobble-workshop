@@ -44,7 +44,8 @@ window.WorkshopResearch = (() => {
     render,
   }) {
     let mounted = "",
-      busy = false;
+      busy = false,
+      lastEvidenceHTML = "";
     const s = () => getSession(),
       api = () => frame.contentWindow?.agentWorkshop;
     const sidebar = document.getElementById("research-sidebar");
@@ -187,7 +188,9 @@ window.WorkshopResearch = (() => {
                 h(pending.id) +
                 '">Start je volgende opdracht</button>'
               : "<p>Wacht tot de anderen hun resultaat hebben bevestigd. Daarna vergelijken jullie samen.</p>") +
+            "<div data-waiting-results>" +
             comparison(f.experiment) +
+            "</div>" +
             (chosen && !store.readOnly
               ? "<button data-research-revise>Eigen proef aanpassen en opnieuw trainen</button>"
               : "") +
@@ -598,7 +601,7 @@ window.WorkshopResearch = (() => {
       init();
       sidebar.hidden = false;
       sidebar.inert = store.readOnly;
-      sidebar.innerHTML = WorkshopEvidence.sidebar(team.group, s());
+      refreshEvidence();
       if (init().actionError) notify(init().actionError);
       if (init().inspectStrategies) {
         strategyStudy();
@@ -709,6 +712,13 @@ window.WorkshopResearch = (() => {
       if (busy || store.readOnly) return;
       busy = true;
       init().actionError = "";
+      const trigger = document.activeElement,
+        label = trigger?.textContent;
+      if (trigger?.tagName === "BUTTON") {
+        trigger.disabled = true;
+        trigger.textContent = "Bezig met bewaren…";
+      }
+      slide.setAttribute("aria-busy", "true");
       let failure;
       try {
         await fn();
@@ -720,6 +730,11 @@ window.WorkshopResearch = (() => {
           " Je antwoorden zijn behouden. Probeer de groepsactie opnieuw.";
       } finally {
         busy = false;
+        if (trigger?.tagName === "BUTTON") {
+          trigger.disabled = false;
+          trigger.textContent = label;
+        }
+        slide.removeAttribute("aria-busy");
         render(false);
         if (failure) notify(failure);
       }
@@ -967,18 +982,37 @@ window.WorkshopResearch = (() => {
     };
     slide.addEventListener("click", handleClick);
     sidebar.addEventListener("click", handleClick);
+    function refreshEvidence() {
+      if (sidebar.hidden) return;
+      const waiting = slide.querySelector("[data-waiting-results]");
+      if (waiting && !waiting.contains(document.activeElement)) {
+        const html = comparison(flow().experiment);
+        if (waiting.dataset.content !== html) {
+          const opened = [...waiting.querySelectorAll("details")].map(
+            (el) => el.open,
+          );
+          waiting.innerHTML = html;
+          waiting.dataset.content = html;
+          waiting
+            .querySelectorAll("details")
+            .forEach((el, i) => (el.open = Boolean(opened[i])));
+        }
+      }
+      if (sidebar.contains(document.activeElement)) return;
+      const html = WorkshopEvidence.sidebar(team.group, s());
+      if (html === lastEvidenceHTML) return;
+      const scroll = sidebar.scrollTop,
+        open = [...sidebar.querySelectorAll("details")].map((el) => el.open);
+      sidebar.innerHTML = html;
+      lastEvidenceHTML = html;
+      sidebar
+        .querySelectorAll("details")
+        .forEach((el, i) => (el.open = Boolean(open[i])));
+      sidebar.scrollTop = scroll;
+    }
     return {
       render: renderResearch,
-      refreshEvidence() {
-        if (sidebar.hidden || sidebar.contains(document.activeElement)) return;
-        const scroll = sidebar.scrollTop,
-          open = [...sidebar.querySelectorAll("details")].map((el) => el.open);
-        sidebar.innerHTML = WorkshopEvidence.sidebar(team.group, s());
-        sidebar
-          .querySelectorAll("details")
-          .forEach((el, i) => (el.open = Boolean(open[i])));
-        sidebar.scrollTop = scroll;
-      },
+      refreshEvidence,
       intro,
       changed,
       reset() {

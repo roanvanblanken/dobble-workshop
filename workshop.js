@@ -78,6 +78,19 @@
         team.group?.closed ||
         store.roundClosed,
     );
+  function flowView() {
+    const f = team.group.flow;
+    return JSON.stringify([
+      f.phase,
+      f.experiment,
+      team.group.leaderId,
+      f.tasks.map((t) => [t.id, t.ownerId]),
+      f.waivers,
+      Object.entries(f.selected)
+        .filter(([, v]) => v.studentId === session.id)
+        .map(([id, v]) => [id, v.runId]),
+    ]);
+  }
   const team = WorkshopTeam.create({
     store,
     getSession: () => session,
@@ -111,17 +124,11 @@
       }
       if (team.v2) {
         const target = phasePage();
-        const authority = [
-          team.group.flow.phase,
-          team.group.flow.experiment,
-          team.group.leaderId,
-        ].join(":");
+        const authority = flowView();
         if (
           authority !== lastFlowView ||
           target !== session.page ||
-          (!slide.contains(document.activeElement) &&
-            document.activeElement !== frame &&
-            !$("research-sidebar").contains(document.activeElement))
+          (target < 12 && !slide.contains(document.activeElement))
         )
           render(false);
         else research.refreshEvidence();
@@ -327,6 +334,11 @@
     store.change(session, immediate);
   }
   function notify(message) {
+    if (
+      $("notice").textContent === (message || "") &&
+      $("notice").hidden === !message
+    )
+      return;
     $("notice").hidden = !message;
     $("notice").textContent = message || "";
     if (message) $("notice").scrollIntoView({ block: "nearest" });
@@ -655,11 +667,7 @@
       return;
     }
     if (team.v2) {
-      lastFlowView = [
-        team.group.flow.phase,
-        team.group.flow.experiment,
-        team.group.leaderId,
-      ].join(":");
+      lastFlowView = flowView();
       session.page = phasePage();
       session.furthest = Math.max(session.furthest, session.page);
       session.stage = stages[session.page];
@@ -719,7 +727,7 @@
       .join("");
     slide.hidden = Boolean(view);
     frame.hidden = !view;
-    notify("");
+    notify(team.v2 ? session.research?.actionError || "" : "");
     slide.classList.remove("research-compact");
     $("identity-status").hidden = !store.readOnly;
     $("identity-status").textContent =
@@ -1351,7 +1359,17 @@
     store.download(session);
     exported = true;
   };
-  $("retry").onclick = () => store.retry();
+  $("retry").onclick = async () => {
+    $("retry").disabled = true;
+    try {
+      await store.retry();
+    } catch (error) {
+      $("storage-detail").textContent = error.message;
+      notify(error.message);
+    } finally {
+      $("retry").disabled = false;
+    }
+  };
   document
     .querySelectorAll("[data-close]")
     .forEach((b) => (b.onclick = () => b.closest("dialog").close()));
