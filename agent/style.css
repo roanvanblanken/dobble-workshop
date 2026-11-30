@@ -15,6 +15,48 @@
   --light: #f7fafd;
   --border: #d4e2ef;
 }
+/* In de begeleide opdracht bevat het frame alleen de huidige handeling. */
+body.guided-workshop main {
+  max-width: 1040px;
+  padding: 18px 28px 28px;
+}
+body.guided-workshop .page-heading,
+body.guided-workshop .workspace > .stack,
+body.guided-workshop .training-output,
+body.guided-workshop .training-controls > h2,
+body.guided-workshop label[for="games"],
+body.guided-workshop #games,
+body.guided-workshop #applyCode,
+body.guided-workshop:not([data-guided-variant="add"]) .block-toolbar,
+body.guided-workshop
+  .training-controls
+  > .compact-details:not(.prediction-note) {
+  display: none;
+}
+body.guided-workshop .workspace,
+body.guided-workshop .training-layout {
+  display: block;
+}
+body.guided-workshop #rewardPanel,
+body.guided-workshop .training-controls {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+body.guided-workshop .training-controls {
+  max-width: 660px;
+}
+body.guided-workshop .prediction-note {
+  margin: 0 0 22px;
+  padding: 0;
+  border: 0;
+}
+body.guided-workshop .prediction-note summary {
+  display: none;
+}
+body.guided-workshop .prediction-note textarea {
+  min-height: 100px;
+}
 * {
   box-sizing: border-box;
 }

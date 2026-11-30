@@ -473,10 +473,86 @@ dialog {
 }
 #lesson .slide.research-compact {
   flex: 0 0 auto;
-  max-height: 270px;
-  padding: 14px 28px;
+  max-height: 310px;
+  padding: 20px 28px 16px;
   overflow: auto;
   border-bottom: 1px solid #dce5ed;
+}
+#lesson .slide.research-compact.research-summary {
+  flex: 1 1 auto;
+  max-height: none;
+}
+.research-stage {
+  color: #496580;
+  font-size: 13px;
+}
+.research-heading > div {
+  max-width: 72ch;
+}
+.research-heading > button {
+  flex-shrink: 0;
+}
+.research-back {
+  background: transparent;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.research-help {
+  margin-top: 16px;
+  color: #496580;
+  font-size: 14px;
+}
+.research-help summary {
+  cursor: pointer;
+}
+.research-help select {
+  margin: 12px;
+}
+.research-outcome {
+  display: flex;
+  gap: 64px;
+  padding: 28px 0;
+}
+.research-outcome > div {
+  display: grid;
+  gap: 5px;
+}
+.research-outcome strong {
+  font-size: 34px;
+  color: #18324e;
+}
+.research-outcome span {
+  color: #496580;
+}
+.research-result-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.research-finished {
+  max-width: 760px;
+  margin: 32px auto;
+}
+.research-comparison {
+  margin: 24px 0;
+}
+.research-comparison caption {
+  text-align: left;
+  padding-bottom: 12px;
+  font-weight: 650;
+}
+.research-comparison small {
+  display: block;
+  color: #496580;
+  font-weight: 400;
+}
+.research-comparison td {
+  font-variant-numeric: tabular-nums;
+}
+#lesson [data-research-error] {
+  color: #913240;
+  padding: 10px 0;
 }
 #lesson .research-compact h2 {
   font-size: 21px;

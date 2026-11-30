@@ -940,7 +940,13 @@
     slide.append(panel);
   }
   function showPhase() {
-    $("phase-status").hidden = session.page < 3 || session.page === 17;
+    $("phase-status").hidden =
+      session.page < 3 ||
+      session.page === 17 ||
+      (team.v2 &&
+        ["experiment-individual", "experiment-shared"].includes(
+          team.group.flow.phase,
+        ));
     if (!$("phase-status").hidden)
       $("phase-status").textContent = team.v2
         ? team.group.flow.phase === "math-individual"

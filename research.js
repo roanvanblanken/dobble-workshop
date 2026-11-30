@@ -121,6 +121,26 @@ window.WorkshopResearch = (() => {
         "</ul>"
       );
     }
+    function taskTitle(t) {
+      if (t.variant === "remove") return "Laat één beloning weg";
+      if (t.variant === "add") return "Voeg één beloning toe";
+      if (t.variant === "lower") return "Geef minder punten";
+      if (t.variant === "higher") return "Geef meer punten";
+      if (t.experiment === 3)
+        return "Train met " + P.configuration(t).k + " symbolen per kaart";
+      return t.variant === "repeat"
+        ? "Herhaal de basistraining"
+        : "Train de basisagent";
+    }
+    function taskHelp(t) {
+      return (
+        '<details class="research-help"><summary>Basisregels en taakverdeling</summary>' +
+        "<p>De basisregels zijn: ronde gewonnen +3, ronde verloren −3 en match binnen twee zoekstappen +2. De overige instellingen staan vast.</p>" +
+        roster() +
+        hints(t.id) +
+        "</details>"
+      );
+    }
     function individual() {
       const f = flow(),
         t = task(),
@@ -133,75 +153,98 @@ window.WorkshopResearch = (() => {
           "<p>Er is nog geen variant aan jouw profiel toegewezen. De docent kan de taakverdeling aanpassen.</p>";
         return;
       }
+      r.activeTask = t.id;
       const cfg = P.configuration(t, {}, f.condition),
         draft = (r.drafts[t.id] ||= {}),
         rs = s().runs.filter((x) => x.taskId === t.id),
-        chosen = f.selected[t.id];
+        chosen = f.selected[t.id],
+        pending = ownTasks().find(
+          (x) => x.id !== t.id && !f.selected[x.id] && !f.waivers[x.id],
+        ),
+        selectedRun =
+          rs.find((x) => x.id === draft.runId) ||
+          rs.find((x) => x.id === chosen?.runId) ||
+          rs.at(-1),
+        step =
+          draft.step === "result" && !selectedRun
+            ? "design"
+            : draft.step || (selectedRun ? "result" : "design");
+      if (chosen || f.waivers[t.id]) {
+        hideFrame();
+        slide.innerHTML =
+          '<div class="research-finished"><h2 tabindex="-1">Jouw opdracht is klaar</h2>' +
+          "<p>" +
+          h(taskTitle(t)) +
+          ": " +
+          (chosen ? "resultaat bevestigd." : "vrijgegeven door de docent.") +
+          "</p>" +
+          (pending
+            ? '<p>Je hebt nog één opdracht voor deze vergelijking.</p><button class="primary" data-research-next-task="' +
+              h(pending.id) +
+              '">Start je volgende opdracht</button>'
+            : "<p>Wacht tot de anderen hun resultaat hebben bevestigd. Daarna vergelijken jullie samen.</p>") +
+          taskHelp(t) +
+          "</div>";
+        return;
+      }
       slide.classList.add("research-compact");
-      frame.hidden = store.readOnly;
+      frame.hidden = store.readOnly || step === "result";
       slide.hidden = false;
       slide.innerHTML =
-        '<div class="research-heading"><div><span class="eyebrow">Experiment ' +
+        '<div class="research-heading"><div><p class="research-stage">Experiment ' +
         f.experiment +
-        ' · Zelfstandig</span><h2 tabindex="-1">' +
-        h(P.titles[f.experiment]) +
-        "</h2></div><label>Jouw variant<select data-research-task>" +
-        ownTasks()
-          .map(
-            (x) =>
-              '<option value="' +
-              x.id +
-              '" ' +
-              (x.id === t.id ? "selected" : "") +
-              ">" +
-              h(P.variants[x.variant]) +
-              "</option>",
-          )
-          .join("") +
-        "</select></label></div><p>" +
-        h(P.questions[f.experiment]) +
-        " <strong>" +
-        h(P.variants[t.variant]) +
-        '.</strong></p><p class="task-instruction">' +
-        h(instruction(t, f.condition)) +
-        '</p><div class="research-tools"><button data-research-view="design" aria-pressed="' +
-        (r.view !== "train") +
-        '">Ontwerpen</button><button data-research-view="train" aria-pressed="' +
-        (r.view === "train") +
-        '">Trainen</button><details><summary>Afspraken en taakverdeling</summary><p>' +
-        h(instruction(t, f.condition)) +
-        "</p><p>Referentie: gewonnen +3, verloren −3, binnen twee zoekstappen +2. 13 kaarten, overlap 1, 1.500 oefenpotjes. Trainingseed 42; onafhankelijke evaluatie met 350 potjes en vaste seed. Elke training begint opnieuw.</p>" +
-        roster() +
-        hints(t.id) +
-        "</details>" +
-        (rs.length
-          ? "<label>Resultaat<select data-selected-run>" +
-            rs
-              .map(
-                (x, i) =>
-                  '<option value="' +
-                  h(x.id) +
-                  '" ' +
-                  ((draft.runId || chosen?.runId || rs.at(-1).id) === x.id
-                    ? "selected"
-                    : "") +
-                  ">Training " +
-                  (i + 1) +
-                  " · " +
-                  pct(x.evaluation.rate) +
-                  "</option>",
-              )
-              .join("") +
-            "</select></label><button data-research-select " +
+        " van 3 / " +
+        {
+          design: "Stap 1: beloningen",
+          train: "Stap 2: trainen",
+          result: "Stap 3: resultaat",
+        }[step] +
+        '</p><h2 tabindex="-1">' +
+        h(taskTitle(t)) +
+        '</h2><p class="task-instruction">' +
+        h(
+          step === "design"
+            ? instruction(t, f.condition)
+            : step === "train"
+              ? "Noteer wat je verwacht en klik op Start training. De agent oefent 1.500 potjes."
+              : "Bekijk de uitkomst en bevestig het resultaat voor jullie vergelijking.",
+        ) +
+        "</p></div>" +
+        (step === "design"
+          ? '<button class="primary" data-research-view="train">Controleer en naar trainen</button>'
+          : '<button class="research-back" data-research-view="design">Beloningen aanpassen</button>') +
+        '</div><p data-research-error role="alert" hidden></p>' +
+        (step === "result" && selectedRun
+          ? '<div class="research-outcome"><div><strong>' +
+            pct(selectedRun.evaluation.rate) +
+            "</strong><span>testpotjes gewonnen</span></div><div><strong>" +
+            num(selectedRun.evaluation.avgSteps) +
+            "</strong><span>gemiddelde zoekstappen</span></div></div>" +
+            '<div class="research-result-actions"><button class="primary" data-research-select ' +
             (busy || store.readOnly ? "disabled" : "") +
-            ">" +
-            (chosen ? "Gekozen resultaat vervangen" : "Gebruik dit resultaat") +
-            "</button>"
+            ">Bevestig dit resultaat</button>" +
+            '<button data-research-view="train">Nog een keer trainen</button></div>' +
+            (rs.length > 1
+              ? '<details class="research-help"><summary>Eerdere trainingen</summary><label>Gebruik een andere training<select data-selected-run>' +
+                rs
+                  .map(
+                    (x, i) =>
+                      '<option value="' +
+                      h(x.id) +
+                      '" ' +
+                      (selectedRun.id === x.id ? "selected" : "") +
+                      ">Training " +
+                      (i + 1) +
+                      ": " +
+                      pct(x.evaluation.rate) +
+                      "</option>",
+                  )
+                  .join("") +
+                "</select></label></details>"
+              : "")
           : "") +
-        "</div>" +
-        (chosen
-          ? '<p class="research-confirmed">Dit resultaat is bevestigd. Wacht op de andere varianten of onderzoek verder.</p>'
-          : "");
+        taskHelp(t);
+      slide.classList.toggle("research-summary", step === "result");
       WorkshopEvents.open(t.id, "individual", !store.readOnly);
       if (!frame.hasAttribute("src")) frame.src = "./agent/index.html";
       if (api() && mounted !== s().id + ":" + t.id) {
@@ -213,38 +256,50 @@ window.WorkshopResearch = (() => {
           condition: f.condition,
           restored: Boolean(draft.snapshot),
           reset: !draft.snapshot,
+          startFromReference: true,
+          focused: true,
         });
         api().open(
-          r.view === "train" ? "train" : "design",
+          step === "design" ? "design" : "train",
           draft.snapshot?.design?.mode || mode(),
         );
         mounted = s().id + ":" + t.id;
-      } else if (api()) api().open(r.view === "train" ? "train" : "design");
+      } else if (api()) api().open(step === "design" ? "design" : "train");
     }
     function instruction(t, condition) {
       if (t.experiment === 1) {
         if (t.variant === "remove")
-          return "Laat precies één positieve referentievoorwaarde weg: gewonnen of binnen twee zoekstappen. Verander verder niets.";
+          return mode() === "code"
+            ? "Verwijder ‘if quick:’ en de puntenregel eronder. Laat de regels voor win en lose staan."
+            : "Verwijder hieronder de regel ‘Match binnen 2 zoekstappen’ met +2 punten. Laat de andere twee regels staan.";
         if (t.variant === "add")
-          return "Voeg één nieuwe positieve voorwaarde toe: een winreeks, winnen met grote afbeeldingen of het hele potje winnen. Geef die +2 punten. Verander verder niets.";
-        return "Gebruik de referentieregels zonder wijziging.";
+          return mode() === "code"
+            ? "Voeg ‘if streak:’ toe met daaronder ingesprongen ‘punten += 2’. Laat de drie bestaande regels staan."
+            : "Voeg hieronder ‘3 rondes achter elkaar gewonnen’ toe met +2 punten. Laat de drie bestaande regels staan.";
+        return "Laat de drie beloningsregels hieronder staan. Klik op Controleer en naar trainen.";
       }
       if (t.experiment === 2)
         return (
-          "Verander alleen de positieve puntenwaarde van ‘" +
-          P.names[condition] +
-          "’. Lager blijft boven nul, hoger wordt groter dan de referentiewaarde. De referentie blijft gelijk."
+          "Verander hieronder alleen de punten voor ‘" +
+          (mode() === "code" ? "if " + condition + ":" : P.names[condition]) +
+          "’ naar +" +
+          num(
+            P.configuration(t, {}, condition).rules.find(
+              (x) => x.id === condition,
+            ).points,
+          ) +
+          ". Laat de andere regels staan."
         );
       return (
         "Gebruik " +
         P.configuration(t, {}, condition).k +
-        " symbolen per kaart met dezelfde beloningsregels, 13 kaarten en overlap 1. De kaarten zijn niet identiek bij verschillende aantallen symbolen."
+        " symbolen per kaart. Dit staat al ingesteld. Laat de beloningsregels staan en ga naar trainen."
       );
     }
     function hideFrame() {
       frame.hidden = true;
       slide.hidden = false;
-      slide.classList.remove("research-compact");
+      slide.classList.remove("research-compact", "research-summary");
       if (api()) api().open("inactive");
     }
     function comparison(e) {
@@ -252,7 +307,47 @@ window.WorkshopResearch = (() => {
         ts = f.tasks.filter((t) => t.experiment === e),
         rows = ts.map((t) => ({ t, run: f.selected[t.id]?.run }));
       return (
-        '<div class="research-results">' +
+        '<div class="comparison research-comparison"><table><caption>' +
+        h(P.titles[e]) +
+        '</caption><thead><tr><th scope="col">Opdracht</th><th scope="col">Testpotjes gewonnen</th><th scope="col">Gemiddelde zoekstappen</th>' +
+        (e === 3 ? '<th scope="col">Aandeel symbolen bekeken</th>' : "") +
+        "</tr></thead><tbody>" +
+        rows
+          .map(
+            ({ t, run }) =>
+              '<tr><th scope="row">' +
+              h(
+                P.variants[t.variant] === "Referentie"
+                  ? "Basisagent"
+                  : P.variants[t.variant],
+              ) +
+              "<small>" +
+              h(
+                team.group.members.find((m) => m.id === t.ownerId)?.name ||
+                  "Niet toegewezen",
+              ) +
+              "</small></th>" +
+              (run
+                ? "<td>" +
+                  pct(run.evaluation.rate) +
+                  "</td><td>" +
+                  num(run.evaluation.avgSteps) +
+                  "</td>" +
+                  (e === 3
+                    ? "<td>" +
+                      pct(run.evaluation.avgSteps / run.params.k) +
+                      "</td>"
+                    : "")
+                : '<td colspan="' +
+                  (e === 3 ? "3" : "2") +
+                  '">' +
+                  h(f.waivers[t.id]?.reason || "Nog geen resultaat") +
+                  "</td>") +
+              "</tr>",
+          )
+          .join("") +
+        "</tbody></table></div>" +
+        '<details class="research-help"><summary>Beloningsregels en leercurves bekijken</summary><div class="research-results">' +
         rows
           .map(
             ({ t, run }) =>
@@ -262,25 +357,13 @@ window.WorkshopResearch = (() => {
               h(team.group.members.find((m) => m.id === t.ownerId)?.name) +
               "</p>" +
               (run
-                ? '<div class="result-metric"><strong>' +
-                  pct(run.evaluation.rate) +
-                  '</strong><span>gewonnen evaluatiepotjes</span><progress max="1" value="' +
-                  run.evaluation.rate +
-                  '"></progress></div><div class="result-metric"><strong>' +
-                  num(run.evaluation.avgSteps) +
-                  '</strong><span>gemiddelde zoekstappen</span><progress max="8" value="' +
-                  run.evaluation.avgSteps +
-                  '"></progress></div><div class="result-metric"><strong>' +
-                  pct(run.evaluation.avgSteps / run.params.k) +
-                  '</strong><span>aandeel symbolen bekeken</span><progress max="1" value="' +
-                  run.evaluation.avgSteps / run.params.k +
-                  '"></progress></div><p>Baseline: ' +
+                ? "<p>Willekeurige bot: " +
                   pct(run.baseline.rate) +
                   ". " +
                   run.params.k +
                   " symbolen, " +
                   run.params.cards +
-                  " kaarten.</p><details><summary>Regels en leercurve</summary><ul>" +
+                  " kaarten.</p><ul>" +
                   run.params.rules
                     .filter((x) => x.enabled !== false)
                     .map(
@@ -293,15 +376,14 @@ window.WorkshopResearch = (() => {
                     )
                     .join("") +
                   "</ul>" +
-                  curve(run.series) +
-                  "</details>"
+                  curve(run.series)
                 : "<p>Geen resultaat beschikbaar. " +
                   h(f.waivers[t.id]?.reason || "Nog niet gekozen.") +
                   "</p>") +
               "</article>",
           )
           .join("") +
-        "</div>"
+        "</div></details>"
       );
     }
     function curve(series) {
@@ -326,7 +408,7 @@ window.WorkshopResearch = (() => {
         f.experiment +
         ' · Samen</span><h2 tabindex="-1">Vergelijk jullie resultaten</h2><p>' +
         h(P.questions[f.experiment]) +
-        " Gebruik de metingen om jullie verwachting te controleren. Een verschil in beloning garandeert geen verbetering.</p>" +
+        " Vergelijk jullie uitkomsten in de tabel.</p>" +
         comparison(f.experiment) +
         (team.isLeader
           ? [
@@ -346,11 +428,11 @@ window.WorkshopResearch = (() => {
               )
               .join("") +
             (f.experiment === 1
-              ? '<label>Welke positieve voorwaarde onderzoeken jullie bij experiment 2?<select data-weight-condition><option value="quick" ' +
+              ? '<details class="research-help"><summary>Andere beloning kiezen voor experiment 2</summary><label>Welke beloning?<select data-weight-condition><option value="quick" ' +
                 (r.condition !== "win" ? "selected" : "") +
                 '>Match binnen twee zoekstappen (+2)</option><option value="win" ' +
                 (r.condition === "win" ? "selected" : "") +
-                ">Ronde gewonnen (+3)</option></select></label>"
+                ">Ronde gewonnen (+3)</option></select></label></details>"
               : "") +
             "<button data-research-conclusion " +
             (busy ? "disabled" : "") +
@@ -464,6 +546,7 @@ window.WorkshopResearch = (() => {
     }
     function changed(detail) {
       const r = init(),
+        previousMode = s().mode,
         originalTaskId =
           detail.training?.taskId ||
           r.trainingAttempts.find((a) => a.id === detail.run?.attemptId)
@@ -510,24 +593,28 @@ window.WorkshopResearch = (() => {
           run.taskId = t.id;
           run.experimentId = t.experiment;
           run.variant = t.variant;
+          r.drafts[t.id].step = "result";
+          r.drafts[t.id].runId = run.id;
         }
         s().runs.push(run);
       }
       if (detail.game && !s().games.some((x) => x.id === detail.game.id))
         s().games.push(clone(detail.game));
       save(Boolean(detail.run || detail.training));
-      if (detail.run) render(false);
+      if (detail.run || previousMode !== s().mode) render(false);
     }
     async function action(fn) {
       if (busy || store.readOnly) return;
       busy = true;
+      let failure;
       try {
         await fn();
-        render(false);
       } catch (e) {
-        notify(e.message);
+        failure = e.message;
       } finally {
         busy = false;
+        render(false);
+        if (failure) notify(failure);
       }
     }
     slide.addEventListener("change", (e) => {
@@ -545,6 +632,7 @@ window.WorkshopResearch = (() => {
         r.drafts[t.id] ||= {};
         r.drafts[t.id].runId = el.value;
         save();
+        render(false);
       }
       if (el.matches("[data-weight-condition]")) {
         r.condition = el.value;
@@ -581,14 +669,42 @@ window.WorkshopResearch = (() => {
       if (!b || !s()?.flow) return;
       const r = init();
       if (b.dataset.researchView) {
-        r.view = b.dataset.researchView;
+        const t = task();
+        if (b.dataset.researchView === "train") {
+          try {
+            if (!api())
+              throw Error(
+                "De werkruimte wordt nog geladen. Probeer het zo opnieuw.",
+              );
+            api().validateExperiment();
+          } catch (error) {
+            const message = slide.querySelector("[data-research-error]");
+            message.textContent = error.message;
+            message.hidden = false;
+            return;
+          }
+        } else api()?.stop();
+        r.drafts[t.id] ||= {};
+        r.drafts[t.id].step = b.dataset.researchView;
+        save();
+        render(false);
+      }
+      if (b.hasAttribute("data-research-next-task")) {
+        api()?.stop();
+        r.activeTask = b.dataset.researchNextTask;
+        mounted = "";
         save();
         render(false);
       }
       if (b.hasAttribute("data-research-select"))
         action(async () => {
           const t = task(),
-            id = slide.querySelector("[data-selected-run]").value;
+            id =
+              r.drafts[t.id]?.runId ||
+              s()
+                .runs.filter((x) => x.taskId === t.id)
+                .at(-1)?.id;
+          if (!id) throw Error("Rond eerst een training af.");
           save(true);
           await store.flush();
           await team.act("select", { taskId: t.id, runId: id });

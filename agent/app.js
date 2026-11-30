@@ -326,7 +326,10 @@ function setMode(mode) {
       else {
         $("rulesCode").value = design.code = rules
           .filter((r) => r.enabled !== false)
-          .map((r) => `if ${r.id}:\n    punten += ${r.points}`)
+          .map(
+            (r) =>
+              `if ${r.id}:\n    punten ${r.points < 0 ? "-=" : "+="} ${Math.abs(r.points)}`,
+          )
           .join("\n\n");
       }
     } catch (error) {
@@ -1421,16 +1424,26 @@ function configureExperiment(spec) {
   if (spec.reset || (old !== spec.task.id && !spec.restored)) {
     restoring = true;
     try {
-      design.blocks = clone(cfg.rules);
-      design.code = cfg.rules
-        .map((r) => `if ${r.id}:\n    punten += ${r.points}`)
+      const initialRules = spec.startFromReference ? P.base.rules : cfg.rules;
+      design.blocks = clone(initialRules);
+      design.code = initialRules
+        .map(
+          (r) =>
+            `if ${r.id}:\n    punten ${r.points < 0 ? "-=" : "+="} ${Math.abs(r.points)}`,
+        )
         .join("\n\n");
       $("rulesCode").value = design.code;
       current = null;
+      prediction = "";
+      $("prediction").value = "";
+      $("trainStatus").textContent = "";
     } finally {
       restoring = false;
     }
   }
+  document.body.classList.toggle("guided-workshop", Boolean(spec.focused));
+  document.body.dataset.guidedVariant = spec.task.variant;
+  if (spec.focused) $("prediction").closest("details").open = true;
   settings = { k: cfg.k, cards: cfg.cards, overlap: 1 };
   for (const id of fields) {
     $(id).value = cfg[id];
@@ -1446,6 +1459,8 @@ function configureExperiment(spec) {
 }
 function freeExperiment() {
   guided = null;
+  document.body.classList.remove("guided-workshop");
+  delete document.body.dataset.guidedVariant;
   for (const id of fields) $(id).disabled = false;
   for (const id of ["cardsValue", "symbolsValue", "overlapValue"])
     $(id).disabled = false;
@@ -1540,6 +1555,9 @@ window.agentWorkshop = {
   },
   restore,
   configureExperiment,
+  validateExperiment() {
+    return params();
+  },
   freeExperiment,
   setRuns,
   getCurrent() {
@@ -1551,7 +1569,9 @@ window.agentWorkshop = {
     );
   },
   stop() {
-    stopTraining("Training onderbroken.");
+    stopTraining(
+      worker || pendingTraining ? "Training onderbroken." : undefined,
+    );
     pauseGame();
   },
   canPlay() {
