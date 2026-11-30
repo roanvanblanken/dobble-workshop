@@ -9,6 +9,12 @@ let connected = false,
   restoring = false,
   tourSeen = false,
   lockedMode = null;
+let semanticEditing = false;
+let guided = null,
+  availableRuns = [],
+  selectedPlayId = "",
+  pendingTraining = null;
+const P = globalThis.DobbleProtocol;
 const NAMES = Object.fromEntries(C.CONDITIONS.map(([id, name]) => [id, name]));
 const EXPLAIN = [
   "Grote afbeeldingen eerst.",
@@ -154,9 +160,25 @@ window.addEventListener("keydown", () => (keyboard = true), { capture: true });
 window.addEventListener("pointerdown", () => (keyboard = false), {
   capture: true,
 });
-function stopTraining(message) {
-  if (worker) worker.terminate();
+function stopTraining(message, reason = "interrupted") {
+  if (worker) {
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.terminate();
+  }
   worker = null;
+  if (pendingTraining) {
+    const t = pendingTraining;
+    pendingTraining = null;
+    persist({
+      training: {
+        ...t,
+        status: reason,
+        endedAt: new Date().toISOString(),
+        durationMs: Math.round(performance.now() - t.tick),
+      },
+    });
+  }
   $("trainBtn").disabled = false;
   $("stopBtn").disabled = true;
   if (message) $("trainStatus").textContent = message;
@@ -296,7 +318,22 @@ function updateCodeLines() {
       `${design.code.trim() ? design.code.split("\n").length : 0} regels`;
 }
 function setMode(mode) {
-  mode = lockedMode || mode;
+  if (semanticEditing && !restoring && mode !== design.mode) {
+    try {
+      const rules =
+        design.mode === "code" ? parseCode(design.code) : clone(design.blocks);
+      if (mode === "blocks") design.blocks = rules;
+      else {
+        $("rulesCode").value = design.code = rules
+          .filter((r) => r.enabled !== false)
+          .map((r) => `if ${r.id}:\n    punten += ${r.points}`)
+          .join("\n\n");
+      }
+    } catch (error) {
+      $("codeStatus").textContent = error.message;
+      return;
+    }
+  }
   if (!["blocks", "code"].includes(mode)) return;
   if (mode !== design.mode && worker)
     stopTraining("Ontwerpmethode gewijzigd. Start opnieuw.");
@@ -402,8 +439,13 @@ function parseCode(text) {
     const reward = second.text.match(
       /^\s*punten\s*([+-])=\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+))\s*$/,
     );
-    if (reward && second.text.match(/^ */)[0].length <= first.text.match(/^ */)[0].length)
-      throw Error(`Regel ${second.number}: spring de beloning verder in dan de if-regel. Tab voegt vier spaties toe.`);
+    if (
+      reward &&
+      second.text.match(/^ */)[0].length <= first.text.match(/^ */)[0].length
+    )
+      throw Error(
+        `Regel ${second.number}: spring de beloning verder in dan de if-regel. Tab voegt vier spaties toe.`,
+      );
     if (
       !reward ||
       !Number.isFinite(Number(reward[2])) ||
@@ -477,7 +519,7 @@ function params() {
     seed = Number($("seed").value);
   if (!Number.isInteger(games) || !Number.isInteger(seed))
     throw Error("Kies gehele aantallen voor potjes en startwaarde.");
-  return {
+  const result = {
     games,
     epsilon,
     alpha,
@@ -487,6 +529,8 @@ function params() {
     cards: settings.cards,
     rules,
   };
+  if (guided) P.validateParameters(guided.task, result, guided.condition);
+  return result;
 }
 $("trainBtn").onclick = () => {
   let p;
@@ -512,6 +556,16 @@ $("trainBtn").onclick = () => {
       "Training kan niet starten. Open het spel via de webserver.";
     return;
   }
+  pendingTraining = {
+    id: crypto.randomUUID(),
+    taskId: guided?.task.id || "free",
+    startedAt: new Date().toISOString(),
+    tick: performance.now(),
+    config: clone(p),
+    source: clone(source),
+    prediction: expectation,
+  };
+  persist({ training: { ...pendingTraining, status: "running" } });
   $("trainBtn").disabled = true;
   $("directStatistics").hidden = true;
   $("stopBtn").disabled = false;
@@ -556,8 +610,25 @@ $("trainBtn").onclick = () => {
         source,
         prediction: expectation,
       };
+      const attempt = pendingTraining;
+      pendingTraining = null;
+      current.attemptId = attempt?.id;
+      current.durationMs = attempt
+        ? Math.round(performance.now() - attempt.tick)
+        : null;
       stopTraining("Training afgerond.");
-      persist({ run: clone(current) });
+      persist({
+        run: clone(current),
+        training: attempt
+          ? {
+              ...attempt,
+              status: "complete",
+              runId: current.id,
+              endedAt: new Date().toISOString(),
+              durationMs: current.durationMs,
+            }
+          : null,
+      });
       refreshTraining();
       refreshResearch();
     }
@@ -569,7 +640,7 @@ $("trainBtn").onclick = () => {
   worker.postMessage({ params: p });
 };
 $("stopBtn").onclick = () => {
-  stopTraining("Training gestopt.");
+  stopTraining("Training gestopt.", "cancelled");
   refreshTraining();
 };
 const percentage = (n) => number.format(n * 100) + "%";
@@ -943,7 +1014,12 @@ function stopRound() {
   if (roundTimer !== null) clearTimeout(roundTimer);
   roundTimer = null;
   roundToken++;
-  if (play) play.active = false;
+  if (play) {
+    if (play.active && play.tick)
+      play.elapsedMs += Math.max(0, performance.now() - play.tick);
+    play.tick = null;
+    play.active = false;
+  }
 }
 function status(text) {
   $("roundStatus").textContent = text;
@@ -1022,25 +1098,45 @@ function drawGame() {
 function startGame() {
   stopRound();
   const race = $("playMode").value === "race";
-  if (race && !playableTraining()) {
+  const selected =
+    availableRuns.find((r) => r.id === selectedPlayId) ||
+    (!availableRuns.length ? current : null);
+  if (
+    race &&
+    (!selected ||
+      !validAgent(selected) ||
+      selected.modelVersion !== C.MODEL_VERSION)
+  ) {
     status(
-      "Train je agent eerst. Met Oefenen kun je de kaarten alvast proberen.",
+      "Kies eerst een afgeronde training met een beschikbaar model. Met Oefenen kun je alvast spelen.",
     );
     return;
   }
   const seed = Date.now() >>> 0 || 42;
+  const gameSettings = race
+    ? {
+        k: selected.params.k,
+        overlap: selected.params.overlap,
+        cards: selected.params.cards,
+      }
+    : clone(settings);
   const rand = C.rng(seed),
-    g = C.setup(rand, settings);
+    g = C.setup(rand, gameSettings);
   play = {
     rand,
     known: C.knowledge(),
     human: g.a,
     bot: g.b,
     center: g.center,
-    q: playableTraining() ? clone(current.q) : Object.create(null),
+    q: race ? clone(selected.q) : Object.create(null),
     race,
     seed,
-    runId: race ? current.id : null,
+    runId: race ? selected.id : null,
+    gameSettings,
+    gameId: crypto.randomUUID(),
+    startedAt: new Date().toISOString(),
+    elapsedMs: 0,
+    searchSteps: 0,
     active: false,
     finished: false,
     paused: false,
@@ -1054,9 +1150,7 @@ function startGame() {
     botFound: false,
   };
   $("playBotInfo").textContent = play.race
-    ? playableTraining()
-      ? "Getrainde bot"
-      : "Ongetrainde bot"
+    ? selected.studentName || "Getrainde agent"
     : "Oefenstand";
   $("animationSpeed").disabled = !play.race;
   newRound();
@@ -1090,7 +1184,7 @@ function newRound() {
     play.finished = true;
     persist({
       game: {
-        id: crypto.randomUUID(),
+        id: play.gameId,
         createdAt: new Date().toISOString(),
         runId: play.runId,
         mode: play.race ? "race" : "practice",
@@ -1099,7 +1193,9 @@ function newRound() {
         botWins: play.botWins,
         mistakes: play.mistakes,
         seed: play.seed,
-        settings: clone(settings),
+        settings: clone(play.gameSettings),
+        durationMs: Math.round(play.elapsedMs),
+        averageSteps: play.round ? play.searchSteps / play.round : 0,
       },
     });
 
@@ -1118,6 +1214,7 @@ function newRound() {
   play.botFound = false;
   play.readingRemaining = play.race ? readingDelay() : 0;
   play.active = true;
+  play.tick = performance.now();
   $("botStrategy").textContent = play.race ? C.STRATEGIES[action] : "";
   $("botStep").textContent = play.race ? `0 van ${card.length}` : "";
   $("botThought").textContent = play.race ? "Zoekt…" : "Wacht op jouw keuze";
@@ -1196,7 +1293,17 @@ function humanClick(id) {
   finish("human", id);
 }
 function finish(winner, id) {
-  if (!play) return;
+  if (
+    !play?.active ||
+    play.between ||
+    play.finished ||
+    !C.intersection(
+      (winner === "human" ? play.human : play.bot).at(-1),
+      play.center,
+    ).includes(id)
+  )
+    return;
+  play.searchSteps += play.currentStep;
   stopRound();
   C.observe(play.known, play.center);
   C.observe(play.known, play.bot.at(-1));
@@ -1250,6 +1357,7 @@ $("pauseGame").onclick = () => {
   play.paused = false;
   $("botThought").textContent = play.pausedThought || "";
   play.active = !play.between;
+  if (play.active) play.tick = performance.now();
   drawGame();
   if (play.between) {
     status(
@@ -1305,6 +1413,90 @@ function restore(saved) {
     restoring = false;
   }
 }
+function configureExperiment(spec) {
+  semanticEditing = true;
+  const old = guided?.task?.id;
+  guided = clone(spec);
+  const cfg = spec.config;
+  if (spec.reset || (old !== spec.task.id && !spec.restored)) {
+    restoring = true;
+    try {
+      design.blocks = clone(cfg.rules);
+      design.code = cfg.rules
+        .map((r) => `if ${r.id}:\n    punten += ${r.points}`)
+        .join("\n\n");
+      $("rulesCode").value = design.code;
+      current = null;
+    } finally {
+      restoring = false;
+    }
+  }
+  settings = { k: cfg.k, cards: cfg.cards, overlap: 1 };
+  for (const id of fields) {
+    $(id).value = cfg[id];
+    $(id).disabled = true;
+  }
+  refreshSettings();
+  for (const id of ["cardsValue", "symbolsValue", "overlapValue"])
+    $(id).disabled = true;
+  $("overlapValue").closest("label").hidden = true;
+  renderRules();
+  updateCodeLines();
+  refreshTraining();
+}
+function freeExperiment() {
+  guided = null;
+  for (const id of fields) $(id).disabled = false;
+  for (const id of ["cardsValue", "symbolsValue", "overlapValue"])
+    $(id).disabled = false;
+  $("overlapValue").closest("label").hidden = false;
+}
+function setRuns(runs) {
+  availableRuns = clone(runs || []);
+  const el = $("playRun");
+  el.replaceChildren();
+  option(el, "", "Kies een training");
+  availableRuns.forEach((r, i) => {
+    const title =
+      (r.studentName || "Eigen training") +
+      " / " +
+      (r.experimentId
+        ? "experiment " +
+          r.experimentId +
+          " / " +
+          (P.variants[r.variant] || r.variant)
+        : "vrije training " + (i + 1)) +
+      " / " +
+      percentage(r.evaluation?.rate) +
+      " / " +
+      r.params?.k +
+      " symbolen";
+    option(
+      el,
+      r.id,
+      title +
+        (!r.q
+          ? " / model ontbreekt"
+          : r.modelVersion !== C.MODEL_VERSION
+            ? " / andere modelversie"
+            : ""),
+    );
+    el.lastElementChild.disabled =
+      !validAgent(r) || r.modelVersion !== C.MODEL_VERSION;
+  });
+  if (availableRuns.some((r) => r.id === selectedPlayId))
+    el.value = selectedPlayId;
+}
+$("playRun").onchange = () => {
+  selectedPlayId = $("playRun").value;
+  stopRound();
+  play = null;
+  clearBoard();
+  const r = availableRuns.find((r) => r.id === selectedPlayId);
+  $("playRunStatus").textContent = r
+    ? `${r.params.cards} kaarten met ${r.params.k} symbolen. Nieuw spel gebruikt deze training.`
+    : "";
+};
 window.agentWorkshop = {
   open(view, mode) {
     connected = true;
@@ -1314,14 +1506,54 @@ window.agentWorkshop = {
       return;
     }
     if (tour.active()) tour.end();
-    if (["code", "blocks"].includes(mode)) lockedMode = mode;
-    if (lockedMode && lockedMode !== design.mode) setMode(lockedMode);
+    if (view === "play" && !availableRuns.length && validAgent(current)) {
+      setRuns([current]);
+      selectedPlayId = current.id;
+      $("playRun").value = current.id;
+    }
+    if (["code", "blocks"].includes(mode) && mode !== design.mode)
+      setMode(mode);
     switchPage(view);
     window.scrollTo(0, 0);
-    if (view === "design" && !tourSeen) tour.start();
+    if (view === "design" && !tourSeen && !guided) tour.start();
   },
   snapshot,
+  reset() {
+    semanticEditing = false;
+    freeExperiment();
+    selectedPlayId = "";
+    setRuns([]);
+    restore({
+      settings: { k: 8, overlap: 1, cards: 57 },
+      design: { mode: "blocks", blocks: [], code: "" },
+      current: null,
+      agents: { A: null, B: null },
+      prediction: "",
+      tourSeen: false,
+      trainingSettings: Object.fromEntries(
+        fields.map((id) => [id, $(id).defaultValue]),
+      ),
+    });
+    $("trainStatus").textContent = "";
+    $("codeStatus").textContent = "";
+    $("compareResults").replaceChildren();
+  },
   restore,
+  configureExperiment,
+  freeExperiment,
+  setRuns,
+  getCurrent() {
+    return current ? clone(current) : null;
+  },
+  getRules() {
+    return clone(
+      design.mode === "code" ? parseCode(design.code) : design.blocks,
+    );
+  },
+  stop() {
+    stopTraining("Training onderbroken.");
+    pauseGame();
+  },
   canPlay() {
     return Boolean(playableTraining());
   },

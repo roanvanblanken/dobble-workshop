@@ -1,5 +1,9 @@
 # Dobble Workshop
 
+**Verwijderen en resetten:** de docent kan nu ieder groepje, een ronde of alle groepjes definitief verwijderen. Gekoppelde leerlingtabbladen beginnen automatisch met een lege poging zodra zij verbinding hebben. Oude opslagverzoeken kunnen het verwijderde werk niet terugplaatsen. Zelf **Groepje verlaten** brengt je voortaan direct naar een nieuwe, ongekoppelde poging; het oude werk blijft bij die vorige poging bewaard totdat de docent het verwijdert.
+
+**Afsluiten en van groepje wisselen:** via Afsluiten kun je bewaren en stoppen of het groepje verlaten. Bij vertrek blijven antwoorden en trainingen bij de oude poging bewaard; daarna kun je een nieuwe poging beginnen voor een ander groepje. Openstaande varianten worden herverdeeld en zo nodig krijgt de groep een andere leider. Een door de docent afgesloten workshop blijft alleen-lezen beschikbaar. Een nog niet bevestigd lokaal concept blijft als back-up op hetzelfde apparaat staan en wordt bij heropenen hersteld.
+
 Een lesroute voor 6 vwo. Groepjes ontdekken waarom het aantal kaarten begrensd is, ontwerpen een beloningsfunctie, trainen een agent en vergelijken hun resultaten. De twee editors gebruiken dezelfde zoekstrategieën en beloningslogica. De leerling kan de rondleiding overslaan of opnieuw starten.
 
 ## Lokaal testen
@@ -10,15 +14,19 @@ Start vanuit deze map `python -m http.server 8000`. Open `http://localhost:8000`
 
 Iedere leerling begint op een eigen apparaat met de eigen naam, informatica-achtergrond en Python-ervaring. Eén leerling maakt een groepje van twee tot vier leerlingen en vult ook de groepsnamen in. De anderen kiezen dat groepje uit een dropdown en melden zich met hun ingevulde naam aan. De eerste drie opdrachten worden apart bewaard. Een melding legt uit dat dit zelfstandige werk is.
 
-Na Mini-Dobble meldt iedere leerling zich klaar. Wie eerder klaar is, ziet wie nog bezig is en helpt de groepsgenoten. Pas als alle vooraf ingevulde groepsleden klaar zijn, opent Generaliseren op het scherm van de maker. De andere schermen verwijzen naar die leerling. Het gezamenlijke werk gebruikt code als minstens één groepslid Python kan. Alle individuele antwoorden blijven behouden. Een gekoppeld groepje met meerdere aangemelde leerlingen kan niet door één leerling worden gewist. Bewaren en afsluiten blijft beschikbaar. Bestaande sessies van vóór deze groepsfunctie behouden hun eerdere route.
+Na Mini-Dobble meldt iedere leerling zich klaar. Na bevestigde opslag van ieders antwoorden opent het gezamenlijke generaliseren en bewijs. De groepsleider bewaart dit werk; iedereen kan eigen en eerdere groepsantwoorden alleen-lezen terugkijken. Daarna wordt afwisselend zelfstandig ge?xperimenteerd en gezamenlijk vergeleken: aantal positieve voorwaarden, puntenwaarde van ??n positieve voorwaarde en 4/6/8 symbolen per kaart. Elke vereiste variant vraagt een eigen opgeslagen modelrun, gevolgd door een gezamenlijke conclusie. De eigen Python-ervaring bepaalt de starteditor; wisselen blijft mogelijk. Groepjes van twee verdelen drie taken; het vierde lid voert een referentieherhaling uit. De vrije werkruimte blijft beschikbaar. Historische sessies behouden de oorspronkelijke route.
+
+Gebruik **Wisselen / herstellen** voor aparte leerlingprofielen op hetzelfde apparaat of een persoonlijke herstelcode op een andere laptop. Alleen een naam geeft geen toegang tot eerder werk. Sla de code veilig op en deel hem alleen om je eigen werk te herstellen. Wisselen controleert eerst de opslag. Een tweede tabblad is alleen-lezen totdat de leerling expliciet overneemt. Alleen reeds bevestigde gegevens zijn op een ander apparaat beschikbaar.
 
 Controleer antwoord verstuurt de antwoorden direct, ook wanneer de gewone autosave nog wacht. Het docentdashboard ontvangt een wijzigingssignaal zodra de opslag heeft bevestigd. Bij verbindingsproblemen blijven antwoorden lokaal bewaard.
 
-De richttijd is 25 minuten. Kaarten ordenen, groepsgrootte en totaal aantal kaarten krijgen elk 4 minuten, agentonderzoek 10 minuten en reflectie 3 minuten. Elk onderdeel heeft een eigen afteller. Bij het einde verschijnt één melding om af te ronden. Verder werken blijft mogelijk. De tijd pauzeert op het startscherm, bij een verborgen tabblad en tijdens een dialoog. Terugbladeren en herladen bewaren de gebruikte tijd. Bij de wiskunde denkt iedere leerling eerst zelf na over drie symbolen. Vanaf de generalisatie overlegt het groepje samen.
+De nieuwe route gebruikt richttijden: voor ieder experiment circa vier minuten zelfstandig en drie minuten vergelijken. De oorspronkelijke wiskunderichttijd en reflectie blijven beschikbaar. De tijd wordt per fase bewaard en pauzeert bij een verborgen tabblad of dialoog. Fase- en tijdinformatie staan inline; verder werken blijft mogelijk. Historische sessies houden hun eerdere richttijden.
 
-Afsluiten biedt Bewaren en afsluiten of Wissen en afsluiten. Bewaren hervat dezelfde poging. Wissen verwijdert een nog niet ingeleverde poging ook uit de schoolopslag en keert terug naar een leeg startscherm. Als wissen niet lukt, blijft het werk beschikbaar om opnieuw te proberen. Ingeleverd werk blijft altijd bij de docent.
+De nieuwe informaticaroute sluit af met vier reflectievragen. De oorspronkelijke zeven vragen blijven bij oudere sessies beschikbaar. Bij het spelen kies je expliciet een opgeslagen agentrun met passend model. De instellingen van die run bepalen het spel.
 
-De afsluiting bevat drie kernvragen en vier optionele verdiepingsvragen. Het algemene bewijs bestaat uit drie blijvend zichtbare deelvragen. Nieuwe sessies rekenen met S = 8. Bestaande antwoorden en hun oorspronkelijke rekenvoorbeeld blijven beschikbaar.
+Afsluiten biedt Bewaren en afsluiten en, waar toegestaan, Wissen en afsluiten. Bewaren hervat dezelfde poging. Wissen verwijdert een nog niet ingeleverde eigen poging en keert terug naar een leeg startscherm. Ingeleverd werk blijft bij de docent, behalve als de docent expliciet een definitieve verwijdering en reset bevestigt.
+
+De historische afsluiting bevat drie kernvragen en vier optionele verdiepingsvragen. Het algemene bewijs bestaat uit drie blijvend zichtbare deelvragen. Nieuwe sessies rekenen met S = 8. Bestaande antwoorden en hun oorspronkelijke rekenvoorbeeld blijven beschikbaar.
 
 In de code-editor voegt Tab vier spaties toe. Shift+Tab verwijdert een niveau inspringing en Enter neemt de inspringing over. Met Esc en daarna Tab verlaat de leerling het codeveld.
 
@@ -31,3 +39,9 @@ Publiceer deze map als eigen repository met GitHub Pages, branch `main`, map `/(
 ## Implementatie
 
 De wiskunde-opdrachten, diagrammen en controles staan in `math.js`. De kaartgenerator en het leermodel staan in `agent/core.js`, de onafhankelijke evaluatie en baseline in `agent/trainer.js`. De volledige set en deelsets worden uit geconstrueerde kaarten opgebouwd. De agent kiest uit zes vaste zoekstrategieën. De training bepaalt hoe hij tussen deze strategieën kiest. Het uitgeschreven bewijs en de reflectie gaan naar de docent voor inhoudelijke beoordeling.
+
+## Feedback v2 en verificatie
+
+Zie [Implementatie](docs/IMPLEMENTATIE-V2.md), [inventarisatie](docs/INVENTARISATIE.md) en [test- en robuustheidsrapport](docs/TESTRAPPORT-V2.md). De begeleide route over meerdere apparaten vereist de bijgewerkte proxy. Zonder proxy blijft de lokale groepsroute met JSON-export beschikbaar. Offline kan een reeds geopende opdracht lokaal verder; een koude offline paginalaad wordt niet ondersteund. Een onderbroken training start opnieuw zonder checkpoint, met behoud van eerdere runs.
+
+Alleen bevestigde serveropslag heet opgeslagen. Concepten, pogingen, unieke hints, trainingsstatussen en herstelrecords blijven gescheiden. Voor de nieuwe route delen de drie repositories hetzelfde protocolbestand; publiceer eerst de proxy, daarna beide statische sites. Er is bij deze wijziging niets automatisch gepubliceerd.
