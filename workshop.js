@@ -316,7 +316,7 @@
       submittedAt: null,
       isTest: new URLSearchParams(location.search).get("test") === "1",
     };
-    if (!store.proxy) {
+    if (!store.proxy || globalThis.DOBBLE_SHARED_LAPTOP) {
       delete value.participant;
       delete value.flow;
       value.names = ["", ""];
@@ -793,7 +793,7 @@
     } else if (team.v2 && page < 17) research.render();
     else if (page === 12) slide.innerHTML = transition();
     else if (view) {
-      if (!frame.hasAttribute("src")) frame.src = "./agent/index.html";
+      if (!frame.hasAttribute("src")) frame.src = "./agent/index.html" + (globalThis.DOBBLE_SHARED_LAPTOP ? "?lesson=restored&v=20261206-r4" : "");
       else if (frameReady) {
         if (reloadAgent) showFrame();
         else frame.contentWindow.agentWorkshop.open(view, session.mode);
@@ -809,6 +809,8 @@
     }
     visiblePage = page;
     showPhase();
+    if (globalThis.DOBBLE_SHARED_LAPTOP)
+      document.dispatchEvent(new CustomEvent("dobble-render", { detail: { page } }));
     if (team.v2 && page >= 10 && page <= 11 && !team.isLeader)
       $("next").hidden = true;
   }
@@ -957,6 +959,11 @@
     slide.append(panel);
   }
   function showPhase() {
+    if (globalThis.DOBBLE_SHARED_LAPTOP) {
+      $("phase-status").hidden = true;
+      $("work-mode").hidden = true;
+      return;
+    }
     $("phase-status").hidden =
       session.page < 3 ||
       session.page === 17 ||
@@ -1056,11 +1063,23 @@
         "Train jullie agent eerst met deze spelinstellingen. Daarna kunnen jullie tegen hem spelen.",
       );
     if (page === 16) {
+      if (globalThis.DOBBLE_SHARED_LAPTOP) {
+        const missingMath = session.math.passed.indexOf(false);
+        if (missingMath !== -1) {
+          go([5,8,9,11][missingMath]);
+          return notify("Rond deze opdracht eerst af en controleer het antwoord voordat jullie inleveren. Je kunt jullie werk ook bewaren en later verdergaan.");
+        }
+        if (!session.runs.length) {
+          go(14);
+          return notify("Voer eerst een training uit voordat jullie inleveren.");
+        }
+      }
       const missing =
         coreReflection.find((i) => !session.reflection.answers[i]?.trim()) ??
         -1;
       if (missing !== -1) {
         notify("Vul de reflectievraag nog in voordat jullie inleveren.");
+        document.dispatchEvent(new CustomEvent("dobble-reveal",{detail:{selector:"#reflect-"+missing}}));
         $("reflect-" + missing).focus();
         return;
       }
@@ -1503,6 +1522,19 @@
       $("start").disabled = false;
     }
   }
+  if (globalThis.DOBBLE_SHARED_LAPTOP) globalThis.DobbleLesson = {
+    get session() { return session; },
+    go(page) {
+      if (!session || store.readOnly || stopped() || page < 0 || page > 16) return;
+      if (page >= 3 && (session.names.some(n => !n.trim()) ||
+          session.informatics.some(v => typeof v !== "boolean") || session.python === null)) {
+        notify("Rond eerst de kennismaking af. Daarna kun je vrij tussen de onderdelen wisselen.");
+        return;
+      }
+      go(page);
+    },
+    save,
+  };
   $("start").onclick = () => {
     try {
       sessionStorage.removeItem(exitKey);

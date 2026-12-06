@@ -1,20 +1,12 @@
 # Dobble Workshop
 
-**Nieuwe schaalbare interface:** de basisroute gebruikt het hele browservenster met leesbare tekst en korte deelstappen. Alle opdrachten zijn gecontroleerd op onder meer 1280 × 630 en 1366 × 600 CSS-pixels, zonder fullscreen. Zie [de indeling en schermcontroles](docs/UI-RESPONSIEF.md). Herhalen: `node tests/layout.cjs`.
+De leerlingroute gebruikt weer de oorspronkelijke opdrachten: kaarten ordenen, de buitenstaander en interactieve bewijsstappen, generaliseren en een eigen agent ontwerpen met blokken of Python-stijl. De vereenvoudigde zesstappenroute is vervangen. Navigatie is klikbaar en samenwerken staat in een popup.
 
-## Basisroute na de workshopfeedback · 6 december 2026
+Zie [de inhoudelijke herziening, differentiatie en tijdsplanning](docs/ONDERZOEK-HERSTEL.md). Browsercontrole: node tests/research.cjs. Voor een volledige les met bespreken is 35–45 minuten een werkvoorstel; de twintigminutenvariant vraagt begeleiding en selectie door de docent. Dit is geen gemeten leerlingtijd.
 
-**Correctie, editie 2:** de eerste herziening legde te veel nadruk op de +1. De nieuwe route behandelt kaartstructuur, het telverband toepassen en de informaticaproef als samenhangend geheel. De basisopmaak staat rechtstreeks in de HTML en wordt ook gecontroleerd met geblokkeerde CSS-verzoeken. Na wijzigingen aan de basisopmaak of instructies houdt `node scripts/sync-basis.cjs` de ingebedde opmaak en demokopie gelijk. Eerder ingevulde pogingen houden hun eigen vragen.
+## Eerdere routes en voorzieningen
 
-De startpagina leidt naar [de basisroute](https://roanvanblanken.github.io/dobble-workshop/basis/): één laptop per groepje, een voorgedaan gewoon Dobble-rondje, zes kaarten indelen, het telverband verklaren en toepassen, één gecontroleerde AI-proef en ieders eigen uitleg. Richttijd: 20 minuten inclusief starten en reserve. Programmeren is niet nodig. De oorspronkelijke route is verdieping met extra lestijd.
-
-De [leskaart](https://roanvanblanken.github.io/dobble-scoreboard/leskaart.html) bevat screenshots, een startscript van één minuut, wisselende rollen, leerchecks, hints en de planning. [Feedbackverwerking](docs/BASISROUTE-FEEDBACK.md) en [tien persona's met test- en tijdrapport](docs/BASISROUTE-TESTS.md) maken de keuzes controleerbaar.
-
-De basisroute heeft eigen voortgang onder `/basis/` en gebruikt de bestaande beveiligde opslag. Het compacte gegevensveld wordt gevalideerd door de bijgewerkte proxy. Volledig bewijs en aanvullende experimenten worden niet als afgerond geregistreerd. De docent beoordeelt open uitleg. Lokale opslag blijft mogelijk met JSON-download en import in het scoreboard.
-
-Browsercontrole: plaats alle vier repositories naast elkaar, zorg voor Playwright en Chrome en voer `node tests/basis.cjs` uit vanuit deze map. De test gebruikt uitsluitend tijdelijke browserprofielen en een proxy met geheugenopslag. Uitvoer staat in `test-results/basis/`. De persona's zijn fictief; de tijdsinschatting is een rekenmodel, geen gemeten leerlingtijd.
-
-De beschrijving hieronder documenteert de oorspronkelijke uitgebreide route.
+Onderstaande documentatie beschrijft de eerdere uitgebreide route. Die blijft beschikbaar.
 
 **Korte informaticaroute:** twee onderzoeken over beloningspunten en symbolenaantallen, met twee vergelijkingsvragen per onderzoek en twee eindvragen. Een vrij eigen ontwerp en de losse strategievergelijking zijn verdieping. Blokken kunnen altijd opnieuw worden toegevoegd. **Opnieuw beginnen met deze proef** herstelt de basisregels; **Vorig ontwerp terugzetten** haalt het vorige concept terug. Opgeslagen trainingen worden niet gewist. Zie [Korte route en herstel](docs/KORTE-ROUTE.md).
 
