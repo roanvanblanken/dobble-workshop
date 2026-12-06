@@ -3,7 +3,7 @@ let chromium; try { ({chromium}=require('playwright')); } catch { ({chromium}=re
 const root=path.resolve(__dirname,'../..'), artifacts=path.join(__dirname,'../test-results/basis');
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
 const personas=[
- {id:'WA1',name:'Noor',subject:'Wiskunde A',profile:'sterk in rekenen, geen code-ervaring; legt de +1 eerst uit als gewone rekenregel',wpm:150,typing:30,think:180,scenario:'rekenfout'},
+ {id:'WA1',name:'Noor',subject:'Wiskunde A',profile:'sterk in rekenen, geen code-ervaring; verwart kaartgroepering met alleen getallen invullen',wpm:150,typing:30,think:180,scenario:'rekenfout'},
  {id:'WA2',name:'Sam',subject:'Wiskunde A',profile:'langzame lezer; raakt lange instructies kwijt; heeft één voorgedane kaart nodig',wpm:115,typing:23,think:220,scenario:'hints'},
  {id:'WA3',name:'Ilyas',subject:'Wiskunde A',profile:'begint meteen te klikken; gokt en slaat voorspellen over',wpm:160,typing:32,think:160,scenario:'gokken'},
  {id:'WA4',name:'Eva',subject:'Wiskunde A',profile:'onzeker, wil bevestiging; werkt op kleine laptop en vergroot tekst',wpm:130,typing:25,think:200,scenario:'herladen'},
@@ -32,10 +32,14 @@ const readSession=page=>page.evaluate(()=>{const st=window.WorkshopStorage;retur
    if(persona.id==='WA1')await page.route('**/basis/config.js',route=>route.fulfill({contentType:'text/javascript',body:`globalThis.DOBBLE_PROXY=${JSON.stringify(proxyURL)};`}));
    const then=Date.now(), counts=[],checks=[];let trainMs=0;
    const check=(v,t)=>{assert(v,t);checks.push(t);};
+   await page.route(/\.css(?:\?|$)/,route=>route.abort());
    const words=async()=>{counts.push(await page.locator('#task').evaluate(el=>el.innerText.trim().split(/\s+/).length));if(persona.id==='WA1')await page.evaluate(()=>WorkshopStorage.flush());};
    try{
     const url=origin+'/dobble-workshop/basis/?test=1&ronde='+persona.id.toLowerCase();await page.goto(url);await page.locator('#name-0').waitFor();await words();
     check((await page.locator('h1').innerText()).includes('Kijk.'),'helder startscherm');
+    check(await page.locator('#basis-styles').count()===1 && await page.locator('body').evaluate(el=>getComputedStyle(el).fontFamily.includes('system-ui')),'opmaak blijft werken wanneer losse CSS-bestanden niet laden');
+    check(!(await page.locator('#task').innerText()).includes('+1')&&!(await page.locator('#guide').innerText()).includes('+1'),'startdoelen gaan over kaartstructuur en leren, zonder aparte +1-focus');
+    if(persona.id==='WA1')await page.screenshot({path:path.join(artifacts,'start-herzien.png'),fullPage:true});
     if(persona.scenario==='gokken'){await page.locator('#next').click();check((await page.locator('#message').innerText()).includes('minimaal twee'),'start zonder namen geeft herstelactie');}
     await page.locator('#name-0').fill(persona.name);await page.locator('#name-1').fill('Medespeler');
     if(['WA3','IN4'].includes(persona.id))await page.locator('#name-2').fill('Derde leerling');
@@ -61,7 +65,7 @@ const readSession=page=>page.evaluate(()=>{const st=window.WorkshopStorage;retur
     if(persona.scenario==='herladen'){await page.reload();await page.locator('#check-groups').waitFor();check((await readSession(page)).compact.groupChecked,'kaartindeling hersteld');}
     await page.locator('#next').click();await words();
     if(persona.scenario==='rekenfout'){await page.locator('#groups').fill('2');await page.locator('#perGroup').fill('3');await page.locator('#check-formula').click();check((await page.locator('#message').innerText()).includes('drie groepjes'),'gerichte hulp bij verwisselde getallen');}
-    await page.locator('#groups').fill('3');await page.locator('#perGroup').fill('2');await page.locator('#extra').fill('De startkaart zit niet in de drie groepjes. Die tel je nog één keer mee.');await page.locator('#check-formula').click();await page.locator('[data-discuss="formula"]').check();await page.locator('#next').click();await words();
+    await page.locator('#groups').fill('3');await page.locator('#perGroup').fill('2');await page.locator('#extra').fill('Ze delen hun groepssymbool al. Een tweede overeenkomst schendt de spelregel.');await page.locator('#total').fill('12');await page.locator('#check-formula').click();check(!(await readSession(page)).compact.formulaChecked,'de toepassing van het telverband wordt gecontroleerd');await page.locator('#total').fill('13');await page.locator('#check-formula').click();await page.locator('[data-discuss="formula"]').check();await page.locator('#next').click();await words();
     if(persona.scenario==='gokken'){await page.locator('#train').click();check((await page.locator('#message').innerText()).includes('Voorspel'),'voorspellen wordt gevraagd vóór trainen');}
     if(persona.scenario==='bonus0')await page.locator('#change').selectOption('0');
     await page.locator('#prediction').fill('Ik verwacht minder zoekstappen: snel vinden levert meer punten op.');
@@ -80,7 +84,8 @@ const readSession=page=>page.evaluate(()=>{const st=window.WorkshopStorage;retur
     if(persona.scenario==='mobiel')check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'geen horizontale paginascroll op 375px');
     await page.locator('#next').click();await words();
     await page.locator('#next').click();check((await page.locator('#message').innerText()).includes('iedere leerling'),'iedereen geeft een eigen uitleg');
-    for(let i=0;i<ss.names.length;i++){await page.locator(`#exit-math-${i}`).fill('De startkaart zit nog niet in de drie groepjes.');await page.locator(`#exit-ai-${i}`).fill('Hij leert voorkeuren. De zoekmanieren zelf liggen vast.');}
+    check(!(await page.locator('#task').innerText()).includes('+1'),'terugblik behandelt kaartonderzoek en AI-proef');
+    for(let i=0;i<ss.names.length;i++){await page.locator(`#exit-math-${i}`).fill('Tel de groepen maal de kaarten per groep en neem de startkaart mee.');await page.locator(`#exit-ai-${i}`).fill(`Hij leert voorkeuren voor zoekmanieren. A won ${ss.runs[0].evaluation.wins}, B ${ss.runs[1].evaluation.wins} testpotjes.`);}
     await page.locator('#next').click();await page.getByRole('heading',{name:'Jullie workshop is ingeleverd'}).waitFor();const final=await readSession(page);
     check(final.submittedAt&&final.progress===100,'volledig ingeleverd');check(final.math.passed.filter(Boolean).length===1,'geen onterecht afgetekend volledig bewijs');
     const {validateSession}=await import('../../dobble-proxy/validate.mjs');validateSession(final,final.id);check(true,'proxy accepteert nieuwe route en inzending');
@@ -91,11 +96,11 @@ const readSession=page=>page.evaluate(()=>{const st=window.WorkshopStorage;retur
       await teacher.goto(origin+'/dobble-scoreboard/');await teacher.locator('#username').fill('testdocent');await teacher.locator('#password').fill('lokaal-test-wachtwoord');await teacher.locator('#login-form button[type="submit"]').click();
       await teacher.getByRole('button',{name:persona.name+', Medespeler',exact:true}).click();
       await teacher.getByRole('heading',{name:'Waar kan ik helpen?'}).waitFor();check(true,'echte proxyopslag zichtbaar na docentlogin');
-      await teacher.locator('[data-tab="1"]').click();await teacher.getByRole('heading',{name:'Kaartonderzoek en de +1'}).waitFor();
+      await teacher.locator('[data-tab="1"]').click();await teacher.getByRole('heading',{name:'Kaartstructuur en telverband'}).waitFor();
       await teacher.locator('[data-tab="2"]').click();await teacher.getByRole('heading',{name:'Eén gecontroleerde AI-proef'}).waitFor();
       await teacher.locator('[data-tab="3"]').click();await teacher.getByRole('heading',{name:'Eigen uitleg per leerling'}).waitFor();
       await teacher.locator('[data-tab="4"]').click();check(await teacher.locator('[data-grade="levels"]').count()===3,'beoordeling sluit aan op drie basisdoelen');
-      await teacher.locator('[data-grade="feedback"]').fill('De leerling verklaart de startkaart en noemt eigen meetwaarden.');await teacher.locator('[data-action="save-grade"]').click();check(true,'docent kan feedback bewaren');
+      await teacher.locator('[data-grade="feedback"]').fill('De leerling verklaart de kaartstructuur en gebruikt eigen meetwaarden.');await teacher.locator('[data-action="save-grade"]').click();check(true,'docent kan feedback bewaren');
       await teacher.close();
     }
     await page.reload();await page.getByRole('heading',{name:'Jullie workshop is ingeleverd'}).waitFor();check(true,'ingeleverde antwoorden blijven na herladen zichtbaar');

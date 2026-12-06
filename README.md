@@ -2,7 +2,9 @@
 
 ## Basisroute na de workshopfeedback · 6 december 2026
 
-De startpagina leidt naar [de basisroute](https://roanvanblanken.github.io/dobble-workshop/basis/): één laptop per groepje, een voorgedaan gewoon Dobble-rondje, zes kaarten indelen, de +1 verklaren, één gecontroleerde AI-proef en ieders eigen uitleg. Richttijd: 20 minuten inclusief starten en reserve. Programmeren is niet nodig. De oorspronkelijke route is verdieping met extra lestijd.
+**Correctie, editie 2:** de eerste herziening legde te veel nadruk op de +1. De nieuwe route behandelt kaartstructuur, het telverband toepassen en de informaticaproef als samenhangend geheel. De basisopmaak staat rechtstreeks in de HTML en wordt ook gecontroleerd met geblokkeerde CSS-verzoeken. Na wijzigingen aan de basisopmaak of instructies houdt `node scripts/sync-basis.cjs` de ingebedde opmaak en demokopie gelijk. Eerder ingevulde pogingen houden hun eigen vragen.
+
+De startpagina leidt naar [de basisroute](https://roanvanblanken.github.io/dobble-workshop/basis/): één laptop per groepje, een voorgedaan gewoon Dobble-rondje, zes kaarten indelen, het telverband verklaren en toepassen, één gecontroleerde AI-proef en ieders eigen uitleg. Richttijd: 20 minuten inclusief starten en reserve. Programmeren is niet nodig. De oorspronkelijke route is verdieping met extra lestijd.
 
 De [leskaart](https://roanvanblanken.github.io/dobble-scoreboard/leskaart.html) bevat screenshots, een startscript van één minuut, wisselende rollen, leerchecks, hints en de planning. [Feedbackverwerking](docs/BASISROUTE-FEEDBACK.md) en [tien persona's met test- en tijdrapport](docs/BASISROUTE-TESTS.md) maken de keuzes controleerbaar.
 
