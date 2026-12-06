@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="./reference.css" />
     <link rel="stylesheet" href="./workshop.css" />
     <link rel="stylesheet" href="./math.css" />
+    <style>body:not(.learning){overflow:auto}#intro h1{font-size:clamp(2rem,4.4vw,4rem)}#intro #start{font-size:.95rem;background:transparent;color:#e1f1ff;margin-top:24px;padding:10px 20px;box-shadow:none}#intro a:focus-visible{outline:3px solid white;outline-offset:5px}</style>
     <script defer src="./config.js"></script>
     <script defer src="./intro.js"></script>
     <script defer src="./protocol.js"></script>
@@ -26,8 +27,11 @@
       <canvas id="symbols" aria-hidden="true"></canvas>
       <main id="intro">
         <h1>De wiskunde, patronen en AI achter Dobble</h1>
+        <p style="font-size:1.15rem;line-height:1.5;margin:24px auto;max-width:620px">Begin met gewone Dobble. Ontdek waar de +1 vandaan komt en vergelijk twee agents. Samen op één laptop, zonder programmeerkennis.</p>
+        <a href="./basis/" style="display:inline-block;background:#fff;color:#102e51;padding:16px 28px;border-radius:10px;font-weight:750;text-decoration:none;min-height:48px">Start de basisroute · 20 minuten</a>
+        <p style="margin:20px auto 0"><a href="https://roanvanblanken.github.io/dobble-scoreboard/leskaart.html" style="color:#e1f1ff">Instructie voor de docent</a></p>
         <button id="start" type="button">
-          Start
+          Uitgebreide route · extra lestijd
           <svg
             viewBox="0 0 24 24"
             fill="none"

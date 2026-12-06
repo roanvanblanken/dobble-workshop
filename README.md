@@ -1,5 +1,17 @@
 # Dobble Workshop
 
+## Basisroute na de workshopfeedback · 6 december 2026
+
+De startpagina leidt naar [de basisroute](https://roanvanblanken.github.io/dobble-workshop/basis/): één laptop per groepje, een voorgedaan gewoon Dobble-rondje, zes kaarten indelen, de +1 verklaren, één gecontroleerde AI-proef en ieders eigen uitleg. Richttijd: 20 minuten inclusief starten en reserve. Programmeren is niet nodig. De oorspronkelijke route is verdieping met extra lestijd.
+
+De [leskaart](https://roanvanblanken.github.io/dobble-scoreboard/leskaart.html) bevat screenshots, een startscript van één minuut, wisselende rollen, leerchecks, hints en de planning. [Feedbackverwerking](docs/BASISROUTE-FEEDBACK.md) en [tien persona's met test- en tijdrapport](docs/BASISROUTE-TESTS.md) maken de keuzes controleerbaar.
+
+De basisroute heeft eigen voortgang onder `/basis/` en gebruikt de bestaande beveiligde opslag. Het compacte gegevensveld wordt gevalideerd door de bijgewerkte proxy. Volledig bewijs en aanvullende experimenten worden niet als afgerond geregistreerd. De docent beoordeelt open uitleg. Lokale opslag blijft mogelijk met JSON-download en import in het scoreboard.
+
+Browsercontrole: plaats alle vier repositories naast elkaar, zorg voor Playwright en Chrome en voer `node tests/basis.cjs` uit vanuit deze map. De test gebruikt uitsluitend tijdelijke browserprofielen en een proxy met geheugenopslag. Uitvoer staat in `test-results/basis/`. De persona's zijn fictief; de tijdsinschatting is een rekenmodel, geen gemeten leerlingtijd.
+
+De beschrijving hieronder documenteert de oorspronkelijke uitgebreide route.
+
 **Korte informaticaroute:** twee onderzoeken over beloningspunten en symbolenaantallen, met twee vergelijkingsvragen per onderzoek en twee eindvragen. Een vrij eigen ontwerp en de losse strategievergelijking zijn verdieping. Blokken kunnen altijd opnieuw worden toegevoegd. **Opnieuw beginnen met deze proef** herstelt de basisregels; **Vorig ontwerp terugzetten** haalt het vorige concept terug. Opgeslagen trainingen worden niet gewist. Zie [Korte route en herstel](docs/KORTE-ROUTE.md).
 
 **Verwijderen en resetten:** de docent kan nu ieder groepje, een ronde of alle groepjes definitief verwijderen. Gekoppelde leerlingtabbladen beginnen automatisch met een lege poging zodra zij verbinding hebben. Oude opslagverzoeken kunnen het verwijderde werk niet terugplaatsen. Zelf **Groepje verlaten** brengt je voortaan direct naar een nieuwe, ongekoppelde poging; het oude werk blijft bij die vorige poging bewaard totdat de docent het verwijdert.
