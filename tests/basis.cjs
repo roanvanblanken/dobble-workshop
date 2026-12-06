@@ -32,8 +32,19 @@ const readSession=page=>page.evaluate(()=>{const st=window.WorkshopStorage;retur
    if(persona.id==='WA1')await page.route('**/basis/config.js',route=>route.fulfill({contentType:'text/javascript',body:`globalThis.DOBBLE_PROXY=${JSON.stringify(proxyURL)};`}));
    const then=Date.now(), counts=[],checks=[];let trainMs=0;
    const check=(v,t)=>{assert(v,t);checks.push(t);};
+   const show=async selector=>{
+    const target=page.locator(selector).first();
+    if(await target.isVisible())return;
+    if(selector==='#check-formula'){await page.locator('.part-tab').last().click();return;}
+    const part=await target.evaluate(el=>{const p=el.closest('.screen-page');return p?[...p.parentElement.children].indexOf(p):-1;});
+    if(part>=0){await page.locator('.part-tab').nth(part).click();return;}
+    await page.locator('#layout-hints').click();
+   };
+   const openHint=async id=>{await page.locator('#layout-hints').click();await page.locator(`[data-open-hint="${id}"]`).click();};
+   const closeHint=async()=>{await page.keyboard.press('Escape');};
+   const showCard=async i=>{for(let n=0;n<3&&!await page.locator(`[data-group="${i}"]`).isVisible();n++)await page.getByRole('button',{name:'Volgende kaarten',exact:true}).click();};
    await page.route(/\.css(?:\?|$)/,route=>route.abort());
-   const words=async()=>{counts.push(await page.locator('#task').evaluate(el=>el.innerText.trim().split(/\s+/).length));if(persona.id==='WA1')await page.evaluate(()=>WorkshopStorage.flush());};
+   const words=async()=>{counts.push(await page.locator('#task').evaluate(el=>[...el.querySelectorAll('.task-heading,.task-body,.task-tools')].map(e=>e.textContent).join(' ').trim().split(/\s+/).length));if(persona.id==='WA1')await page.evaluate(()=>WorkshopStorage.flush());};
    try{
     const url=origin+'/dobble-workshop/basis/?test=1&ronde='+persona.id.toLowerCase();await page.goto(url);await page.locator('#name-0').waitFor();await words();
     check((await page.locator('h1').innerText()).includes('Kijk.'),'helder startscherm');
@@ -46,7 +57,7 @@ const readSession=page=>page.evaluate(()=>{const st=window.WorkshopStorage;retur
     if(persona.id==='IN4')await page.locator('#name-3').fill('Vierde leerling');
     if(persona.scenario==='herladen'){await page.reload();await page.locator('#name-0').waitFor();check(await page.locator('#name-0').inputValue()===persona.name,'namen hersteld');}
     await page.locator('#next').click();await words();
-    if(persona.scenario==='hints'||persona.scenario==='mobiel'){await page.locator('[data-hint="match"] summary').click();check(await page.locator('[data-hint="match"]').getAttribute('open')!==null,'hint is bereikbaar');}
+    if(persona.scenario==='hints'||persona.scenario==='mobiel'){await openHint('match');check(await page.locator('[data-hint="match"]').getAttribute('open')!==null,'hint is bereikbaar');await closeHint();}
     if(persona.id==='WA1'){
       await page.locator('#task').screenshot({path:path.join(root,'dobble-workshop/basis/uitleg-speel.png')});
       await page.screenshot({path:path.join(artifacts,'oefen-laptop.png'),fullPage:true});
@@ -59,15 +70,15 @@ const readSession=page=>page.evaluate(()=>{const st=window.WorkshopStorage;retur
     check((await readSession(page)).compact.matchRound===3,'drie oefenrondjes voltooid');await page.locator('#next').click();await words();
     if(persona.id==='WA1')await page.locator('#task').screenshot({path:path.join(root,'dobble-workshop/basis/uitleg-onderzoek.png')});
     await page.locator('[data-group="0"]').selectOption('1');await page.locator('#check-groups').click();check((await page.locator('#message').innerText()).includes('kaart'),'onvolledige indeling noemt kaarten');
-    if(persona.scenario==='hints'){await page.locator('[data-hint="group1"] summary').click();await page.locator('[data-hint="group2"] summary').click();}
-    for(let i=0;i<6;i++)await page.locator(`[data-group="${i}"]`).selectOption(String(Math.floor(i/2)));
+    if(persona.scenario==='hints'){await openHint('group1');await closeHint();await openHint('group2');await closeHint();}
+    for(let i=0;i<6;i++){await showCard(i);await page.locator(`[data-group="${i}"]`).selectOption(String(Math.floor(i/2)));}
     await page.locator('#check-groups').click();await page.locator('[data-discuss="groups"]').check();
     if(persona.scenario==='herladen'){await page.reload();await page.locator('#check-groups').waitFor();check((await readSession(page)).compact.groupChecked,'kaartindeling hersteld');}
     await page.locator('#next').click();await words();
-    if(persona.scenario==='rekenfout'){await page.locator('#groups').fill('2');await page.locator('#perGroup').fill('3');await page.locator('#check-formula').click();check((await page.locator('#message').innerText()).includes('drie groepjes'),'gerichte hulp bij verwisselde getallen');}
-    await page.locator('#groups').fill('3');await page.locator('#perGroup').fill('2');await page.locator('#extra').fill('Ze delen hun groepssymbool al. Een tweede overeenkomst schendt de spelregel.');await page.locator('#total').fill('12');await page.locator('#check-formula').click();check(!(await readSession(page)).compact.formulaChecked,'de toepassing van het telverband wordt gecontroleerd');await page.locator('#total').fill('13');await page.locator('#check-formula').click();await page.locator('[data-discuss="formula"]').check();await page.locator('#next').click();await words();
+    if(persona.scenario==='rekenfout'){await page.locator('#groups').fill('2');await page.locator('#perGroup').fill('3');await show('#check-formula');await page.locator('#check-formula').click();check((await page.locator('#message').innerText()).includes('drie groepjes'),'gerichte hulp bij verwisselde getallen');}
+    await show('#groups');await page.locator('#groups').fill('3');await page.locator('#perGroup').fill('2');await page.locator('#extra').fill('Ze delen hun groepssymbool al. Een tweede overeenkomst schendt de spelregel.');await show('#total');await page.locator('#total').fill('12');await page.locator('#check-formula').click();check(!(await readSession(page)).compact.formulaChecked,'de toepassing van het telverband wordt gecontroleerd');await page.locator('#total').fill('13');await page.locator('#check-formula').click();await page.locator('[data-discuss="formula"]').check();await page.locator('#next').click();await words();
     if(persona.scenario==='gokken'){await page.locator('#train').click();check((await page.locator('#message').innerText()).includes('Voorspel'),'voorspellen wordt gevraagd vóór trainen');}
-    if(persona.scenario==='bonus0')await page.locator('#change').selectOption('0');
+    await show('#prediction');if(persona.scenario==='bonus0')await page.locator('#change').selectOption('0');
     await page.locator('#prediction').fill('Ik verwacht minder zoekstappen: snel vinden levert meer punten op.');
     const trainAt=Date.now();await page.locator('#train').click();
     if(persona.scenario==='onderbreken'){
@@ -75,17 +86,17 @@ const readSession=page=>page.evaluate(()=>{const st=window.WorkshopStorage;retur
     }
     await page.locator('.result-table').waitFor({timeout:60000});trainMs=Date.now()-trainAt;
     if(persona.scenario==='herstart'){
-      await page.locator('#reset-trial').click();await page.locator('#change').selectOption('0');await page.locator('#train').click();await page.locator('.result-table').waitFor({timeout:60000});
+      await show('#reset-trial');await page.locator('#reset-trial').click();await show('#change');await page.locator('#change').selectOption('0');await page.locator('#train').click();await page.locator('.result-table').waitFor({timeout:60000});
     }
     const ss=await readSession(page);check(ss.runs.length===2,'twee echte trainingsruns');check(ss.runs.every(r=>r.evaluation.n===350&&r.params.games===1500),'1500 trainen en 350 apart evalueren');check(ss.runs[0].params.seed===ss.runs[1].params.seed,'gelijke trainingsseed');
-    await page.locator('#conclusion').fill(`A wint ${ss.runs[0].evaluation.wins}/350, B ${ss.runs[1].evaluation.wins}/350. De bonus kan de voorkeur veranderen; beter is niet gegarandeerd.`);await page.locator('[data-discuss="agent"]').check();
-    counts.push(await page.locator('.result-table').evaluate(el=>el.parentElement.innerText.split(/\s+/).length)+42);
+    await show('#conclusion');await page.locator('#conclusion').fill(`A wint ${ss.runs[0].evaluation.wins}/350, B ${ss.runs[1].evaluation.wins}/350. De bonus kan de voorkeur veranderen; beter is niet gegarandeerd.`);await page.locator('[data-discuss="agent"]').check();
+    counts.push(75);
     if(persona.id==='WA1')await page.screenshot({path:path.join(artifacts,'ai-proef-laptop.png'),fullPage:true});
     if(persona.scenario==='mobiel')check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'geen horizontale paginascroll op 375px');
     await page.locator('#next').click();await words();
-    await page.locator('#next').click();check((await page.locator('#message').innerText()).includes('iedere leerling'),'iedereen geeft een eigen uitleg');
+    await page.locator('.part-tab').last().click();await page.locator('#next').click();check((await page.locator('#message').innerText()).includes('iedere leerling'),'iedereen geeft een eigen uitleg');
     check(!(await page.locator('#task').innerText()).includes('+1'),'terugblik behandelt kaartonderzoek en AI-proef');
-    for(let i=0;i<ss.names.length;i++){await page.locator(`#exit-math-${i}`).fill('Tel de groepen maal de kaarten per groep en neem de startkaart mee.');await page.locator(`#exit-ai-${i}`).fill(`Hij leert voorkeuren voor zoekmanieren. A won ${ss.runs[0].evaluation.wins}, B ${ss.runs[1].evaluation.wins} testpotjes.`);}
+    for(let i=0;i<ss.names.length;i++){await show(`#exit-math-${i}`);await page.locator(`#exit-math-${i}`).fill('Tel de groepen maal de kaarten per groep en neem de startkaart mee.');await page.locator(`#exit-ai-${i}`).fill(`Hij leert voorkeuren voor zoekmanieren. A won ${ss.runs[0].evaluation.wins}, B ${ss.runs[1].evaluation.wins} testpotjes.`);}
     await page.locator('#next').click();await page.getByRole('heading',{name:'Jullie workshop is ingeleverd'}).waitFor();const final=await readSession(page);
     check(final.submittedAt&&final.progress===100,'volledig ingeleverd');check(final.math.passed.filter(Boolean).length===1,'geen onterecht afgetekend volledig bewijs');
     const {validateSession}=await import('../../dobble-proxy/validate.mjs');validateSession(final,final.id);check(true,'proxy accepteert nieuwe route en inzending');

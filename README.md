@@ -1,5 +1,7 @@
 # Dobble Workshop
 
+**Nieuwe schaalbare interface:** de basisroute gebruikt het hele browservenster met leesbare tekst en korte deelstappen. Alle opdrachten zijn gecontroleerd op onder meer 1280 × 630 en 1366 × 600 CSS-pixels, zonder fullscreen. Zie [de indeling en schermcontroles](docs/UI-RESPONSIEF.md). Herhalen: `node tests/layout.cjs`.
+
 ## Basisroute na de workshopfeedback · 6 december 2026
 
 **Correctie, editie 2:** de eerste herziening legde te veel nadruk op de +1. De nieuwe route behandelt kaartstructuur, het telverband toepassen en de informaticaproef als samenhangend geheel. De basisopmaak staat rechtstreeks in de HTML en wordt ook gecontroleerd met geblokkeerde CSS-verzoeken. Na wijzigingen aan de basisopmaak of instructies houdt `node scripts/sync-basis.cjs` de ingebedde opmaak en demokopie gelijk. Eerder ingevulde pogingen houden hun eigen vragen.
