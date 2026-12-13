@@ -57,7 +57,7 @@
   const payload={state};if(group.leader===profile.id&&sharedMarks.length&&group.phase!=='math-individual')payload.shared={marks:sharedMarks,screen:s.screen};
   busy=true;lastWrite=Date.now();const before=JSON.stringify(s),sentVersion=changeVersion;label(`${profile.name} · Groep ${profile.code} · Bezig met opslaan…`);
   try{const b=await api('/v36/groups/'+profile.code,'PUT',payload);dirty=changeVersion!==sentVersion;lastSent=before;connected=true;apply(b);if(!dirty)label(`${profile.name} · Groep ${profile.code} · Online opgeslagen`);return true}
-  catch(e){connected=false;label('Niet online opgeslagen · '+e.message);if(e.status===410)deleted();return false}
+  catch(e){connected=false;label('Niet online opgeslagen · '+e.message);if(e.status===410)deleted();else if(e.status===403||e.status===409){try{apply(await api('/v36/groups/'+profile.code))}catch{}}if(waiting)renderWait();return false}
   finally{busy=false}
  }
  function deleted(){group=null;profile=null;localStorage.removeItem(KEY);localStorage.removeItem(DRAFT);setup();$('online-error').textContent='De docent heeft het groepje verwijderd. Begin opnieuw.'}
