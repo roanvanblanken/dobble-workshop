@@ -1,0 +1,8 @@
+#only-ai,#open-teacher,#planning-ai,#mid-teacher,#summary-teacher{display:none!important}
+#online-status{position:fixed;bottom:8px;left:12px;right:12px;z-index:25;display:flex;gap:12px;align-items:center;padding:8px 14px;background:#fffef6f5;border:1px solid #d5c9ef;border-radius:12px;font:13px system-ui;color:#392560}
+#online-status button{margin-left:auto;background:none;border:0;text-decoration:underline;color:inherit;cursor:pointer}
+.online-panel{position:fixed;inset:0;z-index:100;background:#f7f4fff5;display:grid;place-items:center;padding:24px;overflow:auto}
+.online-panel[hidden]{display:none}
+.online-card{width:min(580px,100%);background:white;border:1px solid #e3d8f6;padding:32px;border-radius:24px;box-shadow:0 20px 70px #42247118}
+.online-card h2{margin:0 0 16px;font-size:27px}.online-card label{display:block;margin:16px 0 5px}.online-card input,.online-card select{width:100%;padding:12px;border:1px solid #a798c3;border-radius:9px;font:inherit}.online-card button{margin:16px 8px 0 0;padding:12px 18px;border:0;border-radius:10px;background:#5d33c4;color:white;font:inherit;cursor:pointer}.online-card button:disabled{opacity:.5}.online-card .secondary{background:#eee7fa;color:#47239d}.online-card code{font-size:26px;letter-spacing:3px}.online-card p{line-height:1.55}.online-card ul{padding-left:22px;line-height:1.8}.online-card small{display:block;overflow-wrap:anywhere;line-height:1.6}.online-error{color:#9e243c;min-height:1.5em}.online-actions{display:flex;gap:8px;flex-wrap:wrap}
+body{padding-bottom:40px}
