@@ -1,13 +1,18 @@
-# Dobble v36 · leerlingen
+# Dobble · Leerlingversie
 
-De inhoud en vormgeving komen uit `dobble-workshop-v36.html`. De oude routes zijn vervangen.
+Elke leerling werkt op een eigen computer. Eén leerling maakt een groepje van twee tot vier personen. De anderen sluiten aan met hun naam en de groepscode. De maker heeft het groepsscherm. De docent kan het groepsscherm en de wachtpunten beheren.
 
-Leerlinglink: https://roanvanblanken.github.io/dobble-workshop/
-Docentlink: https://roanvanblanken.github.io/dobble-scoreboard/
-Demo: https://roanvanblanken.github.io/dobble-demo/
+## De les
 
-Iedere leerling gebruikt een eigen computer. Eén leerling maakt een groepje van 2–4 personen; de anderen sluiten aan met de groepscode en hun eigen naam. De maker beheert het groepsscherm. Eerst werkt iedereen zelfstandig tot en met het bewijs voor S = 3. Pas als het afgesproken aantal leerlingen aangesloten én klaar is, opent het algemene bewijs op het groepsscherm. De andere schermen wachten. Na het gezamenlijke bewijs werkt iedereen zelfstandig aan informatica. Na alle vijf zelfbeoordelingen per leerling gaat de gezamenlijke bespreking en het duel open op het groepsscherm.
+1. **Zelf aan wiskunde.** Onderzoek het geval S = 3 en kijk zes antwoorden na.
+2. **Samen aan wiskunde.** Vergelijk de antwoorden op één scherm en maak het algemene bewijs in drie stappen. De richttijd voor wiskunde is 30 minuten.
+3. **Zelf aan informatica.** Speel de oefenrondes, kies de punten en train een eigen agent. Vergelijk twee agents en daarna dezelfde agent met drie en acht symbolen. Kijk vijf antwoorden na.
+4. **Samen aan informatica.** Bespreek de resultaten en speel om de beurt tegen de agent van het groepsscherm. De richttijd voor informatica is 20 minuten.
 
-Concepten blijven lokaal bewaard bij een verbroken verbinding; alleen een bevestigde serveropslag heet online opgeslagen. De persoonlijke herstelcode staat bij **Groepscode / herstellen**. Hiermee kun je op een andere computer je laatst bevestigde werk terughalen. Deel alleen de groepscode met klasgenoten. De docent kan het groepsscherm wijzigen en wachtpunten met ontbrekend werk expliciet vrijgeven.
+De tijden zijn indicatief. De klok blokkeert geen opdrachten. **Uitleg teruglezen** opent de uitleg op het huidige scherm. **Antwoorden** toont opgeslagen werk met het nakijkmodel.
 
-`config.js` wijst online naar de bestaande Render-proxy. Lokaal gebruikt hij poort 8787; serveer deze map op 8080 en het dashboard op 8081. De proxy vereist de bestaande schoolopslag en docentgeheimen. `/basis/` verwijst naar de nieuwe hoofdpagina. Er is geen ingebouwd docentdashboard of directe informaticasnelkoppeling in de leerlingroute.
+## Opslag en lokaal testen
+
+Bij een verbroken verbinding blijft een concept lokaal beschikbaar. Alleen een bevestigde serveropslag heet online opgeslagen. Onder **Groepscode / herstellen** vind je je persoonlijke herstelcode voor een andere computer. Deel alleen de groepscode.
+
+De leerlingversie gebruikt de bestaande v36-API en opslag. Serveer deze map op poort 8080, het dashboard op 8081 en de proxy op 8787. De bestaande configuratie staat in **config.js**. Voor een test zonder schoolopslag kun je de vrije demo openen.
